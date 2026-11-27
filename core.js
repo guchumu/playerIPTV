@@ -328,12 +328,14 @@ function detectDevice() {
       (coarse && noHover && wide && h >= 500) ||
       (isNativeApp() && landscape && flavor !== "mobile"));
   const wasTv = document.body.classList.contains("is-tv");
+  // App TV (Capacitor flavor=tv) siempre es tele, aunque el WebView mida 360px.
   const isTV =
     flavor === "tv" ||
     nativeTv === true ||
     rememberedTv ||
+    markedTv ||
     (!isNativeApp() && nativeTv !== false && heuristicTV) ||
-    (isNativeApp() && flavor !== "mobile" && heuristicTV);
+    (isNativeApp() && flavor !== "mobile" && (heuristicTV || landscape || wide));
   const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isMobile = !isTV && window.innerWidth <= 768;
   document.body.classList.toggle("is-tv", isTV);
@@ -4860,9 +4862,11 @@ function initChannelView() {
 
 function channelGridCols() {
   if (!isChannelGrid()) return 1;
+  // En tele el WebView a veces miente con el ancho: forzar cuadrícula.
+  if (isTvLayout()) return 4;
   const w = window.innerWidth || 1280;
   if (w < 560) return 2;
-  if (w < 900 && !isTvLayout()) return 3;
+  if (w < 900) return 3;
   return 4;
 }
 
@@ -7268,7 +7272,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261128d");
+  url.searchParams.set("v", "20261128e");
   window.location.replace(url.toString());
 }
 

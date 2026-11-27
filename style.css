@@ -2405,26 +2405,28 @@ body.is-tv .tv-fav-empty {
 }
 
 /********** MÓVILES: vídeo arriba, chips, lista de canales **********/
+/* Importante: body:not(.is-tv) — el WebView de la tele a menudo mide ≤768px
+   y, si no se excluye, categorías y canales salen al 100% de ancho apilados. */
 @media (max-width: 768px) {
   html, body {
     height: 100%;
     height: 100dvh;
     overflow: hidden;
   }
-  #loginScreen {
+  body:not(.is-tv) #loginScreen {
     overflow-y: auto;
     padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
-  .login-container { width: 100%; padding: 1.6rem 1.2rem; }
+  body:not(.is-tv) .login-container { width: 100%; padding: 1.6rem 1.2rem; }
   body:not(.is-tv) .login-body { grid-template-columns: 1fr; }
   body:not(.is-tv) .login-logo { width: 72px; height: 72px; }
 
-  #mainScreen {
+  body:not(.is-tv) #mainScreen {
     height: 100%;
     height: 100dvh;
     overflow: hidden;
   }
-  .compact-header {
+  body:not(.is-tv) .compact-header {
     flex-shrink: 0;
     gap: 0.4rem;
     padding-top: max(0.4rem, env(safe-area-inset-top));
@@ -2436,14 +2438,9 @@ body.is-tv .tv-fav-empty {
   body:not(.is-tv) .buffer-control { display: none !important; }
   body.use-settings-menu .header-settings-hide { display: none !important; }
   body.use-settings-menu #settingsBtn { display: inline-flex; }
-  .header-right { min-width: 0; gap: 0.3rem; }
+  body:not(.is-tv) .header-right { min-width: 0; gap: 0.3rem; }
 
-  /* flex:1 + min-height:0, no calc(100dvh - 40px): el header con notch
-     mide más de 40px y ese cálculo estiraba el contenedor por encima
-     de la pantalla. height:100% en las tres columnas (regla compartida)
-     hacía que las categorías ocuparan todo el alto y se superpusieran
-     a los canales. */
-  .main-container {
+  body:not(.is-tv) .main-container {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
@@ -2451,13 +2448,13 @@ body.is-tv .tv-fav-empty {
     height: auto;
     overflow: hidden;
   }
-  .player-column,
-  .categories-column,
-  .channels-column {
+  body:not(.is-tv) .player-column,
+  body:not(.is-tv) .categories-column,
+  body:not(.is-tv) .channels-column {
     width: 100%;
     max-height: none;
   }
-  .player-column {
+  body:not(.is-tv) .player-column {
     order: 1;
     flex: 0 0 auto;
     height: auto;
@@ -2467,7 +2464,7 @@ body.is-tv .tv-fav-empty {
     flex-direction: column;
     overflow: visible;
   }
-  .categories-column {
+  body:not(.is-tv) .categories-column {
     order: 2;
     flex: 0 0 auto;
     height: auto;
@@ -2479,7 +2476,7 @@ body.is-tv .tv-fav-empty {
     padding-right: max(10px, env(safe-area-inset-right));
     border-bottom: 1px solid rgba(255,255,255,0.1);
   }
-  .channels-column {
+  body:not(.is-tv) .channels-column {
     order: 3;
     flex: 1 1 auto;
     min-height: 0;
@@ -2491,16 +2488,16 @@ body.is-tv .tv-fav-empty {
     padding-bottom: max(8px, env(safe-area-inset-bottom));
     overflow: hidden;
   }
-  .video-wrapper { border-radius: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; box-shadow: none; margin: 0; }
+  body:not(.is-tv) .video-wrapper { border-radius: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; box-shadow: none; margin: 0; }
   body:not(.is-tv) .epg-timeline-box { display: none !important; }
-  .epg-slot { min-width: 72px; max-width: 160px; font-size: 0.7rem; padding: 4px 6px; }
-  .epg-slot.is-now,
-  .epg-slot.is-open { min-width: 120px; max-width: 240px; padding: 8px 10px; }
-  .playback-status { margin: 8px 10px 0; flex-shrink: 0; }
-  .player-debug { margin: 8px 10px 0; }
-  .track-control { font-size: 0.65rem; }
-  .track-control select { max-width: 84px; }
-  .categories-list {
+  body:not(.is-tv) .epg-slot { min-width: 72px; max-width: 160px; font-size: 0.7rem; padding: 4px 6px; }
+  body:not(.is-tv) .epg-slot.is-now,
+  body:not(.is-tv) .epg-slot.is-open { min-width: 120px; max-width: 240px; padding: 8px 10px; }
+  body:not(.is-tv) .playback-status { margin: 8px 10px 0; flex-shrink: 0; }
+  body:not(.is-tv) .player-debug { margin: 8px 10px 0; }
+  body:not(.is-tv) .track-control { font-size: 0.65rem; }
+  body:not(.is-tv) .track-control select { max-width: 84px; }
+  body:not(.is-tv) .categories-list {
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
@@ -2512,16 +2509,16 @@ body.is-tv .tv-fav-empty {
     gap: 8px;
     -webkit-overflow-scrolling: touch;
   }
-  .category-btn {
+  body:not(.is-tv) .category-btn {
     width: auto;
     margin-bottom: 0;
     flex: 0 0 auto;
     min-height: 44px;
     white-space: nowrap;
   }
-  .channels-column h2 { display: none; }
-  .channels-toolbar { margin-bottom: 8px; }
-  .channels-list {
+  body:not(.is-tv) .channels-column h2 { display: none; }
+  body:not(.is-tv) .channels-toolbar { margin-bottom: 8px; }
+  body:not(.is-tv) .channels-list {
     flex: 1 1 auto;
     min-height: 0;
     height: auto;
@@ -2530,56 +2527,60 @@ body.is-tv .tv-fav-empty {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
     -webkit-overflow-scrolling: touch;
   }
-  .channels-grid { grid-template-columns: minmax(0, 1fr); gap: 5px; }
-  body.channels-as-grid .channels-grid {
+  body:not(.is-tv) .channels-grid { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  body:not(.is-tv).channels-as-grid .channels-grid {
     grid-template-columns: repeat(var(--channel-cols, 2), minmax(0, 1fr));
     gap: 8px;
   }
-  .channel-item { min-height: 64px; height: 64px; max-height: 64px; }
-  body.channels-as-grid .channel-item,
-  body.ui-large.channels-as-grid .channel-item {
+  body:not(.is-tv) .channel-item { min-height: 64px; height: 64px; max-height: 64px; }
+  body:not(.is-tv).channels-as-grid .channel-item,
+  body:not(.is-tv).ui-large.channels-as-grid .channel-item {
     min-height: 168px;
     height: 168px;
     max-height: 168px;
   }
-  body.channels-as-grid .channel-logo,
-  body.channels-as-grid .channel-logo-fallback,
-  body.ui-large.channels-as-grid .channel-logo,
-  body.ui-large.channels-as-grid .channel-logo-fallback {
+  body:not(.is-tv).channels-as-grid .channel-logo,
+  body:not(.is-tv).channels-as-grid .channel-logo-fallback,
+  body:not(.is-tv).ui-large.channels-as-grid .channel-logo,
+  body:not(.is-tv).ui-large.channels-as-grid .channel-logo-fallback {
     width: 64px;
     height: 64px;
   }
-  .header-right span { display: none; }
+  body:not(.is-tv) .header-right span { display: none; }
 }
 
-/* Si el WebView de la tele informa un ancho de móvil, no apilar las columnas. */
-@media (max-width: 768px) {
-  body.is-tv #mainScreen .main-container,
-  html.is-native-tv #mainScreen .main-container {
-    display: grid !important;
-    flex-direction: unset !important;
-    grid-template-columns: minmax(150px, 18%) 1fr !important;
-  }
-  body.is-tv .player-column { display: none !important; }
-  body.is-tv.player-theater .player-column { display: flex !important; }
-  body.is-tv .categories-column,
-  body.is-tv .channels-column,
-  html.is-native-tv .categories-column,
-  html.is-native-tv .channels-column {
-    order: unset;
-    width: auto !important;
-    flex: unset;
-    max-height: none;
-  }
-  body.is-tv .categories-list {
-    display: block;
-    flex-direction: column;
-    overflow-x: hidden;
-    overflow-y: auto;
-    white-space: normal;
-  }
-  body.is-tv .header-right span,
-  html.is-native-tv .header-right span { display: inline !important; }
+/* Tele con WebView “estrecho”: categorías | cuadrícula, nunca apilar. */
+body.is-tv #mainScreen .main-container,
+html.is-native-tv #mainScreen .main-container {
+  display: grid !important;
+  flex-direction: unset !important;
+  grid-template-columns: minmax(168px, 16%) 1fr !important;
+}
+body.is-tv:not(.player-theater) .player-column,
+html.is-native-tv body:not(.player-theater) .player-column {
+  display: none !important;
+}
+body.is-tv .categories-column,
+body.is-tv .channels-column,
+html.is-native-tv .categories-column,
+html.is-native-tv .channels-column {
+  order: unset !important;
+  width: auto !important;
+  flex: unset !important;
+  max-height: none !important;
+}
+body.is-tv .categories-list,
+html.is-native-tv .categories-list {
+  display: block !important;
+  flex-direction: column !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  white-space: normal !important;
+}
+body.is-tv.channels-as-grid .channels-grid,
+html.is-native-tv body.channels-as-grid .channels-grid {
+  grid-template-columns: repeat(var(--channel-cols, 4), minmax(0, 1fr)) !important;
+  gap: 10px !important;
 }
 
 /* iPhone X apaisado mide 812×375: no entra en max-width:768px y caería
