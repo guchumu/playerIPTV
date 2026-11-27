@@ -48,6 +48,7 @@ public class NativePlayerPlugin extends Plugin {
     private PlayerView exoView;
     private View overlay;
     private LoudnessEnhancer exoBoost;
+    private ExoLiveTune.StallWatch stallWatch;
     private boolean useVlc;
     private boolean fullscreen = false;
     private int boxX, boxY, boxW, boxH;
@@ -358,12 +359,19 @@ public class NativePlayerPlugin extends Plugin {
 
         exoPlayer = new ExoPlayer.Builder(act)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(http, extractors))
+            .setLoadControl(ExoLiveTune.loadControl())
             .build();
+        stallWatch = new ExoLiveTune.StallWatch(exoPlayer);
         exoView.setPlayer(exoPlayer);
         exoPlayer.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
                 notifyListeners("nativePlayer", errorEvent(error));
+            }
+
+            @Override
+            public void onPlaybackStateChanged(int playbackState) {
+                if (stallWatch != null) stallWatch.onState(playbackState);
             }
 
             @Override
@@ -461,16 +469,8 @@ public class NativePlayerPlugin extends Plugin {
 
     private void playExo(String url, String mime) {
         if (exoPlayer == null) return;
-        String tipo = mime == null ? "" : mime.trim();
-        if (tipo.isEmpty()) {
-            String lower = url.toLowerCase();
-            if (lower.contains(".m3u8")) tipo = MimeTypes.APPLICATION_M3U8;
-            else tipo = MimeTypes.VIDEO_MP2T;
-        }
-        MediaItem item = new MediaItem.Builder()
-            .setUri(Uri.parse(url))
-            .setMimeType(tipo)
-            .build();
+        if (stallWatch != null) stallWatch.cancel();
+        MediaItem item = ExoLiveTune.mediaItem(url, mime);
         exoPlayer.setMediaItem(item);
         exoPlayer.prepare();
         exoPlayer.setPlayWhenReady(true);
@@ -548,6 +548,10 @@ public class NativePlayerPlugin extends Plugin {
 
     private void soltar() {
         fullscreen = false;
+        if (stallWatch != null) {
+            stallWatch.cancel();
+            stallWatch = null;
+        }
         if (overlay != null) {
             ViewGroup parent = (ViewGroup) overlay.getParent();
             if (parent != null) parent.removeView(overlay);

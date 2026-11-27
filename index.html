@@ -43,7 +43,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261101a" />
+      <link rel="stylesheet" href="style.css?v=20261127a" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -285,6 +285,13 @@
     </div>
 
     <div id="appToast" hidden></div>
+    <div id="apkUpdateBanner" class="apk-update-banner" hidden>
+        <p>Hay una app nueva (mejor buffer, menos cortes). La web ya está al día; hace falta instalar el APK.</p>
+        <div class="apk-update-actions">
+            <a id="apkUpdateLink" class="apk-update-link" href="downloads/">Descargar</a>
+            <button type="button" id="apkUpdateLaterBtn">Más tarde</button>
+        </div>
+    </div>
 
     <div id="settingsOverlay" class="lists-overlay" hidden aria-hidden="true">
         <div class="lists-panel settings-panel">
@@ -412,6 +419,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261101a"></script>
+    <script src="core.js?v=20261127a"></script>
 </body>
 </html>

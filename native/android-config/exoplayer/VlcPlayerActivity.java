@@ -174,8 +174,10 @@ public class VlcPlayerActivity extends Activity {
         try {
             Media media = new Media(libVLC, Uri.parse(url));
             media.setHWDecoderEnabled(true, false);
-            media.addOption(":network-caching=2000");
-            media.addOption(":live-caching=2000");
+            media.addOption(":network-caching=" + VlcOptions.CACHING_MS);
+            media.addOption(":live-caching=" + VlcOptions.CACHING_MS);
+            media.addOption(":file-caching=" + VlcOptions.CACHING_MS);
+            media.addOption(":http-reconnect");
             media.addOption(":http-user-agent=" + UA);
             media.addOption(":gain=" + AudioBoost.clamp(AudioBoost.last));
             mediaPlayer.setMedia(media);

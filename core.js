@@ -330,12 +330,78 @@ async function refreshNativeTvFlag() {
       hasExo: true,
       exo: true,
       hasVlc: true,
+      playerBuild: info.playerBuild != null ? Number(info.playerBuild) : window.StreamBoxNative && window.StreamBoxNative.playerBuild,
     });
     detectDevice();
     applyUiMode();
     applyAppVersion();
     initNativeEnginePicker();
+    checkNativeApkUpdate();
   } catch (e) {}
+}
+
+const APK_UPDATE_SNOOZE_KEY = "streambox_apk_update_snooze";
+
+function nativePlayerBuild() {
+  try {
+    const n = window.StreamBoxNative && window.StreamBoxNative.playerBuild;
+    const v = Number(n);
+    return isNaN(v) ? 0 : v;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function hideApkUpdateBanner() {
+  const el = document.getElementById("apkUpdateBanner");
+  if (el) el.hidden = true;
+}
+
+function snoozeApkUpdate() {
+  try {
+    localStorage.setItem(APK_UPDATE_SNOOZE_KEY, String(Date.now() + 3 * 24 * 60 * 60 * 1000));
+  } catch (e) {}
+  hideApkUpdateBanner();
+}
+
+async function checkNativeApkUpdate() {
+  if (!isNativeApp()) {
+    hideApkUpdateBanner();
+    return;
+  }
+  try {
+    const snooze = parseInt(localStorage.getItem(APK_UPDATE_SNOOZE_KEY) || "0", 10) || 0;
+    if (snooze > Date.now()) return;
+  } catch (e) {}
+  let data = null;
+  try {
+    const res = await fetch("api/app_version.php?_=" + Date.now(), { cache: "no-store" });
+    data = await res.json();
+  } catch (e) {
+    return;
+  }
+  const need = Number(data && data.requiredPlayerBuild);
+  if (!need || !(need > nativePlayerBuild())) {
+    hideApkUpdateBanner();
+    return;
+  }
+  const banner = document.getElementById("apkUpdateBanner");
+  const link = document.getElementById("apkUpdateLink");
+  const later = document.getElementById("apkUpdateLaterBtn");
+  if (!banner || !link) return;
+  const flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
+  const apk = flavor === "tv" ? data.tvApk || "downloads/tv.apk" : data.androidApk || "downloads/android.apk";
+  try {
+    link.href = new URL(apk, window.location.href).href;
+  } catch (e) {
+    link.href = apk;
+  }
+  link.setAttribute("download", flavor === "tv" ? "streambox-tv.apk" : "streambox-android.apk");
+  banner.hidden = false;
+  if (later && !later._bound) {
+    later._bound = true;
+    later.addEventListener("click", snoozeApkUpdate);
+  }
 }
 
 detectDevice();
@@ -3196,6 +3262,9 @@ window.addEventListener("DOMContentLoaded", () => {
   // Siempre escuchar el QR; el auto-login no debe dejar la TV sin poll.
   startRemotePolling();
   startVaciarWatch();
+  setTimeout(() => {
+    checkNativeApkUpdate();
+  }, 1800);
 
   loadSession().then(async (saved) => {
     await migrateSavedListsFromSession();
@@ -7091,7 +7160,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261101a");
+  url.searchParams.set("v", "20261127a");
   window.location.replace(url.toString());
 }
 

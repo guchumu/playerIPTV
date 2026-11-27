@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
@@ -18,7 +17,6 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
@@ -53,6 +51,7 @@ public class PlayerActivity extends Activity {
     private PlayerView playerView;
     private TextView titleView;
     private LoudnessEnhancer exoBoost;
+    private ExoLiveTune.StallWatch stallWatch;
     private String stopAction;
     private String boostAction;
     private boolean receiverOn;
@@ -125,7 +124,9 @@ public class PlayerActivity extends Activity {
 
         player = new ExoPlayer.Builder(this)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(http, extractors))
+            .setLoadControl(ExoLiveTune.loadControl())
             .build();
+        stallWatch = new ExoLiveTune.StallWatch(player);
         playerView.setPlayer(player);
         player.addListener(new Player.Listener() {
             @Override
@@ -133,6 +134,11 @@ public class PlayerActivity extends Activity {
                 if (titleView == null) return;
                 titleView.setVisibility(View.VISIBLE);
                 titleView.setText("No se pudo reproducir el canal");
+            }
+
+            @Override
+            public void onPlaybackStateChanged(int playbackState) {
+                if (stallWatch != null) stallWatch.onState(playbackState);
             }
 
             @Override
@@ -182,16 +188,8 @@ public class PlayerActivity extends Activity {
                 titleView.setVisibility(View.GONE);
             }
         }
-        String tipo = mime == null ? "" : mime.trim();
-        if (tipo.isEmpty()) {
-            String lower = url.toLowerCase();
-            if (lower.contains(".m3u8")) tipo = MimeTypes.APPLICATION_M3U8;
-            else tipo = MimeTypes.VIDEO_MP2T;
-        }
-        MediaItem item = new MediaItem.Builder()
-            .setUri(Uri.parse(url))
-            .setMimeType(tipo)
-            .build();
+        if (stallWatch != null) stallWatch.cancel();
+        MediaItem item = ExoLiveTune.mediaItem(url, mime);
         player.setMediaItem(item);
         player.prepare();
         player.setPlayWhenReady(true);
@@ -303,6 +301,10 @@ public class PlayerActivity extends Activity {
                 exoBoost.release();
             } catch (Throwable ignored) {}
             exoBoost = null;
+        }
+        if (stallWatch != null) {
+            stallWatch.cancel();
+            stallWatch = null;
         }
         if (player != null) {
             player.release();

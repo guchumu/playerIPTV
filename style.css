@@ -1870,6 +1870,58 @@ html.is-debug .debug-overlay.is-open {
   transform: translateX(-50%) translateY(0);
 }
 
+.apk-update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 4100;
+  width: min(520px, calc(100vw - 24px));
+  padding: 0.85rem 1rem;
+  background: rgba(15, 23, 42, 0.97);
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  color: #f8fafc;
+}
+.apk-update-banner[hidden] { display: none !important; }
+.apk-update-banner p {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.apk-update-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.apk-update-link,
+#apkUpdateLaterBtn {
+  flex: 1;
+  text-align: center;
+  text-decoration: none;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 44px;
+}
+.apk-update-link {
+  background: #f59e0b;
+  color: #111827;
+}
+#apkUpdateLaterBtn {
+  background: #334155;
+  color: #f8fafc;
+}
+body.is-tv .apk-update-banner {
+  bottom: 18px;
+  width: min(640px, calc(100vw - 32px));
+  font-size: 1rem;
+}
+
 .zap-overlay {
   position: fixed;
   top: 18%;

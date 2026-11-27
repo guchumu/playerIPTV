@@ -84,6 +84,9 @@ public class StreamBoxPlugin extends Plugin {
         return false;
     }
 
+    /** Sube esto cuando el buffer/player nativo cambie de verdad (avisar APK vieja). */
+    public static final int PLAYER_BUILD = 2;
+
     static String versionName(Context ctx) {
         if (ctx == null) return "";
         try {
@@ -115,7 +118,9 @@ public class StreamBoxPlugin extends Plugin {
             + engine
             + "',versionName:'"
             + ver
-            + "'});"
+            + "',playerBuild:"
+            + PLAYER_BUILD
+            + "});"
             + (isTv
                 ? "document.documentElement.classList.add('is-native-tv');"
                     + "function a(){if(document.body)document.body.classList.add('is-tv');}"
@@ -211,6 +216,7 @@ public class StreamBoxPlugin extends Plugin {
         ret.put("googleStreamer", streamer);
         ret.put("engine", streamer ? "vlc" : "exo");
         ret.put("versionName", versionName(getContext()));
+        ret.put("playerBuild", PLAYER_BUILD);
         call.resolve(ret);
     }
 
