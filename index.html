@@ -4,6 +4,31 @@
     <meta charset="UTF-8" />
     <script>
       (function () {
+        // WebViews viejos de TV (Fire Stick, etc.) no traen padStart: el EPG petaba.
+        if (!String.prototype.padStart) {
+          String.prototype.padStart = function (targetLength, padString) {
+            var str = String(this);
+            var len = Number(targetLength) || 0;
+            if (str.length >= len) return str;
+            var pad = padString == null || padString === "" ? " " : String(padString);
+            var fill = "";
+            var need = len - str.length;
+            while (fill.length < need) fill += pad;
+            return fill.slice(0, need) + str;
+          };
+        }
+        if (!String.prototype.padEnd) {
+          String.prototype.padEnd = function (targetLength, padString) {
+            var str = String(this);
+            var len = Number(targetLength) || 0;
+            if (str.length >= len) return str;
+            var pad = padString == null || padString === "" ? " " : String(padString);
+            var fill = "";
+            var need = len - str.length;
+            while (fill.length < need) fill += pad;
+            return str + fill.slice(0, need);
+          };
+        }
         document.documentElement.classList.add("needs-splash");
         try {
           var w = Math.max(window.innerWidth || 0, screen.width || 0);
@@ -53,7 +78,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261128c" />
+      <link rel="stylesheet" href="style.css?v=20261128d" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -429,6 +454,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261128c"></script>
+    <script src="core.js?v=20261128d"></script>
 </body>
 </html>

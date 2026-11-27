@@ -7268,7 +7268,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261128c");
+  url.searchParams.set("v", "20261128d");
   window.location.replace(url.toString());
 }
 
