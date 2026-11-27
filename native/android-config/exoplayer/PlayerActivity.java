@@ -254,6 +254,19 @@ public class PlayerActivity extends Activity {
                 finish();
                 return true;
             }
+            // Mandos sin CH+/PROG+: izquierda/derecha (y Channel Up/Down) cambian de canal.
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_CHANNEL_UP
+                || code == KeyEvent.KEYCODE_MEDIA_NEXT) {
+                ZapBridge.send(this, +1);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT
+                || code == KeyEvent.KEYCODE_CHANNEL_DOWN
+                || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+                ZapBridge.send(this, -1);
+                return true;
+            }
             if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
                 || code == KeyEvent.KEYCODE_MEDIA_PLAY
                 || code == KeyEvent.KEYCODE_MEDIA_PAUSE

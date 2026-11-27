@@ -28,6 +28,12 @@ public class TvPlayerPlugin extends Plugin {
     private final BroadcastReceiver finishedReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            String action = intent.getAction();
+            if (action != null && action.endsWith(".ZAP_CHANNEL")) {
+                emitZap(intent.getIntExtra("delta", 0));
+                return;
+            }
             emit(true, false);
         }
     };
@@ -45,6 +51,7 @@ public class TvPlayerPlugin extends Plugin {
             IntentFilter filter = new IntentFilter();
             filter.addAction(ctx.getPackageName() + ".VLC_FINISHED");
             filter.addAction(ctx.getPackageName() + ".EXO_FINISHED");
+            filter.addAction(ZapBridge.action(ctx));
             if (Build.VERSION.SDK_INT >= 33) {
                 ctx.registerReceiver(finishedReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
             } else {
@@ -172,6 +179,15 @@ public class TvPlayerPlugin extends Plugin {
         notifyListeners("nativePlayer", ev);
     }
 
+    private void emitZap(int delta) {
+        if (delta == 0) return;
+        JSObject ev = new JSObject();
+        ev.put("zap", delta);
+        ev.put("fullscreen", true);
+        ev.put("engine", lastEngine);
+        notifyListeners("nativePlayer", ev);
+    }
+
     private void stopPlayers() {
         Context ctx = getContext();
         if (ctx == null) return;
@@ -187,11 +203,27 @@ public class TvPlayerPlugin extends Plugin {
         } catch (Throwable ignored) {}
     }
 
+    /** Cierra solo el motor contrario para no tumbar el Activity al hacer zap. */
+    private void stopOtherEngine(String engine) {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        try {
+            if ("exo".equals(engine)) {
+                Intent vlc = new Intent(ctx.getPackageName() + ".STOP_VLC");
+                vlc.setPackage(ctx.getPackageName());
+                ctx.sendBroadcast(vlc);
+            } else {
+                Intent exo = new Intent(ctx.getPackageName() + ".STOP_EXO");
+                exo.setPackage(ctx.getPackageName());
+                ctx.sendBroadcast(exo);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void lanzar(Activity act, String url, String title, String mime, String engine) {
         Context ctx = getContext();
         if (ctx == null) throw new IllegalStateException("Sin contexto");
-        // Cerrar el otro motor si estaba abierto.
-        stopPlayers();
+        stopOtherEngine(engine);
         Intent intent = new Intent();
         String cls = "exo".equals(engine) ? ".PlayerActivity" : ".VlcPlayerActivity";
         intent.setClassName(ctx.getPackageName(), ctx.getPackageName() + cls);

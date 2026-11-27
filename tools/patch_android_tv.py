@@ -80,6 +80,7 @@ JAVA_PLUGINS = (
     "VlcPlayerActivity.java",
     "VlcOptions.java",
     "ExoLiveTune.java",
+    "ZapBridge.java",
     "AudioBoost.java",
     "StreamBoxPlugin.java",
 )

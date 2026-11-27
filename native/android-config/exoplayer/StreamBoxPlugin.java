@@ -85,7 +85,7 @@ public class StreamBoxPlugin extends Plugin {
     }
 
     /** Sube esto cuando el buffer/player nativo cambie de verdad (avisar APK vieja). */
-    public static final int PLAYER_BUILD = 2;
+    public static final int PLAYER_BUILD = 3;
 
     static String versionName(Context ctx) {
         if (ctx == null) return "";

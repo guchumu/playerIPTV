@@ -64,6 +64,12 @@ public class NativePlayerPlugin extends Plugin {
         new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(android.content.Context context, Intent intent) {
+                if (intent == null) return;
+                String action = intent.getAction();
+                if (action != null && action.endsWith(".ZAP_CHANNEL")) {
+                    emitZap(intent.getIntExtra("delta", 0));
+                    return;
+                }
                 emit(true, false);
             }
         };
@@ -77,6 +83,7 @@ public class NativePlayerPlugin extends Plugin {
             android.content.IntentFilter filter = new android.content.IntentFilter();
             filter.addAction(ctx.getPackageName() + ".EXO_FINISHED");
             filter.addAction(ctx.getPackageName() + ".VLC_FINISHED");
+            filter.addAction(ZapBridge.action(ctx));
             if (Build.VERSION.SDK_INT >= 33) {
                 ctx.registerReceiver(finishedReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
             } else {
@@ -297,6 +304,15 @@ public class NativePlayerPlugin extends Plugin {
         JSObject ev = new JSObject();
         ev.put("stopped", stopped);
         ev.put("fullscreen", fs);
+        ev.put("engine", useVlc || "vlc".equals(lastEngine) ? "vlc" : "exo");
+        notifyListeners("nativePlayer", ev);
+    }
+
+    private void emitZap(int delta) {
+        if (delta == 0) return;
+        JSObject ev = new JSObject();
+        ev.put("zap", delta);
+        ev.put("fullscreen", true);
         ev.put("engine", useVlc || "vlc".equals(lastEngine) ? "vlc" : "exo");
         notifyListeners("nativePlayer", ev);
     }

@@ -5606,6 +5606,53 @@ function nativeEmbedRect() {
   };
 }
 
+function zapRelativeChannel(delta) {
+  const step = Number(delta) || 0;
+  if (!step || !virtualList.length) return false;
+  let idx = findVirtualIndexByChannelId(currentlyPlayingId);
+  if (idx < 0) idx = typeof currentFocus.row === "number" ? currentFocus.row : 0;
+  const n = virtualList.length;
+  let next = (idx + step) % n;
+  if (next < 0) next += n;
+  if (next === idx && n < 2) return false;
+  const ch = resolvePlayable(virtualList[next]);
+  if (!ch) return false;
+  currentFocus.col = 1;
+  currentFocus.row = next;
+  if (isTvLayout()) ensureTvChannelVisible();
+  updateCursorVisuals();
+  selectChannel(ch);
+  try {
+    showToast(ch.name || "Canal", 1800);
+  } catch (e) {}
+  return true;
+}
+
+function isChannelZapKey(e) {
+  if (!e) return 0;
+  const k = e.key || "";
+  const c = e.keyCode || 0;
+  if (
+    k === "ChannelUp" ||
+    k === "MediaTrackNext" ||
+    k === "MediaNextTrack" ||
+    c === 166 ||
+    c === 87
+  ) {
+    return 1;
+  }
+  if (
+    k === "ChannelDown" ||
+    k === "MediaTrackPrevious" ||
+    k === "MediaPreviousTrack" ||
+    c === 167 ||
+    c === 88
+  ) {
+    return -1;
+  }
+  return 0;
+}
+
 function bindNativePlayerEvents() {
   const plugin = nativePlayerPlugin();
   if (!plugin || plugin.__streamboxBound) return;
@@ -5618,6 +5665,10 @@ function bindNativePlayerEvents() {
       try {
         window.StreamBoxNative = Object.assign({}, window.StreamBoxNative || {}, { engine: ev.engine });
       } catch (e) {}
+    }
+    if (typeof ev.zap === "number" && ev.zap) {
+      zapRelativeChannel(ev.zap);
+      return;
     }
     if (ev.stopped) {
       nativePlaybackActive = false;
@@ -7272,7 +7323,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261128e");
+  url.searchParams.set("v", "20261128f");
   window.location.replace(url.toString());
 }
 
@@ -7501,6 +7552,13 @@ document.addEventListener("keydown", (e) => {
     return;
   }
 
+  const zapKey = isChannelZapKey(e);
+  if (zapKey && onPlayer && !isTypingTarget(e.target) && !isLoginScreenActive() && !isDnsOverlayOpen()) {
+    e.preventDefault();
+    zapRelativeChannel(zapKey);
+    return;
+  }
+
   if (BACK_KEYS.includes(e.key) || BACK_KEYCODES.includes(e.keyCode)) {
     if (e.key === "Backspace" && isTypingTarget(e.target)) return;
     if (isLoginScreenActive()) return;
@@ -7608,6 +7666,13 @@ document.addEventListener("keydown", (e) => {
 
   const fullscreen = isFullscreen() || nativeFullscreen;
 
+  // En TV a pantalla completa: ←/→ cambian de canal (mandos sin CH+/PROG+).
+  if (isTvLayout() && fullscreen && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+    e.preventDefault();
+    zapRelativeChannel(e.key === "ArrowRight" ? 1 : -1);
+    return;
+  }
+
   if (!isTvLayout() && (fullscreen || currentFocus.col === 2)) {
     if (isConfirmKey(e)) {
       e.preventDefault();
@@ -7631,6 +7696,10 @@ document.addEventListener("keydown", (e) => {
     }
     if (e.key === "ArrowRight") {
       e.preventDefault();
+      if (fullscreen && currentlyPlayingId) {
+        zapRelativeChannel(1);
+        return;
+      }
       seekBy(15);
       return;
     }
@@ -7641,6 +7710,10 @@ document.addEventListener("keydown", (e) => {
         return;
       }
       e.preventDefault();
+      if (fullscreen && currentlyPlayingId) {
+        zapRelativeChannel(-1);
+        return;
+      }
       seekBy(-15);
       return;
     }
@@ -7677,8 +7750,8 @@ document.addEventListener("keydown", (e) => {
         currentFocus.row = 0;
       }
     } else if (currentFocus.col === 1) {
-      const cols = channelGridCols();
-      if (cols > 1 && currentFocus.row < virtualList.length - 1 && currentFocus.row % cols < cols - 1) {
+      // Siguiente canal de la lista (también al final de cada fila de la cuadrícula).
+      if (currentFocus.row < virtualList.length - 1) {
         currentFocus.row++;
         if (isTvLayout()) ensureTvChannelVisible();
       }
