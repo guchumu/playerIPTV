@@ -79,19 +79,36 @@ html.splash-done #splashScreen {
 }
 .splash-hint-tv { display: none; }
 body.is-tv .splash-logo,
-html.is-native-tv .splash-logo { width: 176px; height: 176px; }
+html.is-native-tv .splash-logo,
+html.login-landscape .splash-logo { width: 176px; height: 176px; }
 body.is-tv .splash-title,
-html.is-native-tv .splash-title { font-size: 2.9rem; }
+html.is-native-tv .splash-title,
+html.login-landscape .splash-title { font-size: 2.9rem; }
 body.is-tv .splash-tagline,
-html.is-native-tv .splash-tagline { font-size: 1.35rem; }
+html.is-native-tv .splash-tagline,
+html.login-landscape .splash-tagline { font-size: 1.35rem; }
 body.is-tv .splash-version,
-html.is-native-tv .splash-version { font-size: 1.05rem; }
+html.is-native-tv .splash-version,
+html.login-landscape .splash-version { font-size: 1.05rem; }
 body.is-tv .splash-hint,
-html.is-native-tv .splash-hint { font-size: 1.1rem; }
+html.is-native-tv .splash-hint,
+html.login-landscape .splash-hint { font-size: 1.1rem; }
 body.is-tv .splash-hint-touch,
-html.is-native-tv .splash-hint-touch { display: none; }
+html.is-native-tv .splash-hint-touch,
+html.login-landscape .splash-hint-touch { display: none; }
 body.is-tv .splash-hint-tv,
-html.is-native-tv .splash-hint-tv { display: inline; }
+html.is-native-tv .splash-hint-tv,
+html.login-landscape .splash-hint-tv { display: inline; }
+/* Antes de saber si es tele: landscape grande = splash de TV, no de móvil. */
+@media (orientation: landscape) and (min-width: 900px) {
+  .splash-logo { width: 176px; height: 176px; }
+  .splash-title { font-size: 2.9rem; }
+  .splash-tagline { font-size: 1.35rem; }
+  .splash-version { font-size: 1.05rem; }
+  .splash-hint { font-size: 1.1rem; }
+  .splash-hint-touch { display: none; }
+  .splash-hint-tv { display: inline; }
+}
 
 @keyframes splash-logo {
   0% { opacity: 0; transform: scale(0.55); filter: drop-shadow(0 0 0 rgba(99, 102, 241, 0)); }

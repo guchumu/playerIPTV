@@ -8,10 +8,20 @@
         try {
           var w = Math.max(window.innerWidth || 0, screen.width || 0);
           var h = Math.max(window.innerHeight || 0, screen.height || 0);
-          if (w >= h && w >= 900) document.documentElement.classList.add("login-landscape");
+          var ua = navigator.userAgent || "";
+          var kind = "";
+          try { kind = localStorage.getItem("streambox_device_kind") || ""; } catch (e) {}
           var n = window.StreamBoxNative;
-          if (n && n.isTv) {
-            document.documentElement.classList.add("is-native-tv");
+          var forceTv =
+            (n && (n.isTv === true || n.flavor === "tv")) ||
+            kind === "tv" ||
+            /StreamBoxTV|Leanback/i.test(ua) ||
+            (/Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD)/i.test(ua)) ||
+            /AFT|AmazonWebAppPlatform/i.test(ua) ||
+            (w >= h && w >= 960);
+          if (w >= h && w >= 900) document.documentElement.classList.add("login-landscape");
+          if (forceTv) {
+            document.documentElement.classList.add("is-native-tv", "login-landscape");
             document.addEventListener("DOMContentLoaded", function () {
               if (document.body) document.body.classList.add("is-tv");
             });
@@ -43,7 +53,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261128a" />
+      <link rel="stylesheet" href="style.css?v=20261128b" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -419,6 +429,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261128a"></script>
+    <script src="core.js?v=20261128b"></script>
 </body>
 </html>

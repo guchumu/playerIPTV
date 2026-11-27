@@ -9,6 +9,11 @@ if (!CSS.escape) {
     return String(value).replace(/[^a-zA-Z0-9_-]/g, "\\$&");
   };
 }
+if (!String.prototype.normalize) {
+  String.prototype.normalize = function () {
+    return String(this);
+  };
+}
 
 const EPG_URL = "epg_api.php";
 const APP_VERSION = "1.0.17";
@@ -272,6 +277,20 @@ function isNativeApp() {
   return false;
 }
 
+function rememberedDeviceKind() {
+  try {
+    return localStorage.getItem("streambox_device_kind") || "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function rememberDeviceKind(kind) {
+  try {
+    if (kind === "tv" || kind === "mobile") localStorage.setItem("streambox_device_kind", kind);
+  } catch (e) {}
+}
+
 function detectDevice() {
   const ua = navigator.userAgent || "";
   const nativeTv = nativeTvFlag();
@@ -280,7 +299,7 @@ function detectDevice() {
     flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
   } catch (e) {}
   const isFireTV = /AFT|AmazonWebAppPlatform|Silk/i.test(ua);
-  const isAndroidTV = /Android/i.test(ua) && /(TV|AOSP)/i.test(ua);
+  const isAndroidTV = /Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD)/i.test(ua);
   const markedTv = /StreamBoxTV|Leanback/i.test(ua);
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   const noHover = window.matchMedia("(hover: none)").matches;
@@ -288,16 +307,22 @@ function detectDevice() {
   const h = Math.max(window.innerHeight || 0, (window.screen && screen.height) || 0);
   const wide = w >= 960;
   const landscape = w >= h && w >= 900;
+  const rememberedTv = rememberedDeviceKind() === "tv";
   const heuristicTV =
     flavor !== "mobile" &&
     (isFireTV ||
       isAndroidTV ||
       markedTv ||
-      (coarse && noHover && wide && h >= 500));
+      rememberedTv ||
+      (coarse && noHover && wide && h >= 500) ||
+      (isNativeApp() && landscape && flavor !== "mobile"));
+  const wasTv = document.body.classList.contains("is-tv");
   const isTV =
     flavor === "tv" ||
     nativeTv === true ||
-    (!isNativeApp() && nativeTv !== false && heuristicTV);
+    rememberedTv ||
+    (!isNativeApp() && nativeTv !== false && heuristicTV) ||
+    (isNativeApp() && flavor !== "mobile" && heuristicTV);
   const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isMobile = !isTV && window.innerWidth <= 768;
   document.body.classList.toggle("is-tv", isTV);
@@ -307,9 +332,15 @@ function detectDevice() {
   document.body.classList.toggle("is-touch", coarse || "ontouchstart" in window);
   document.documentElement.classList.toggle(
     "is-native-tv",
-    flavor === "tv" || nativeTv === true || (isTV && (markedTv || isNativeApp() || landscape) && flavor !== "mobile")
+    flavor === "tv" ||
+      nativeTv === true ||
+      rememberedTv ||
+      (isTV && (markedTv || isNativeApp() || landscape) && flavor !== "mobile")
   );
-  document.documentElement.classList.toggle("login-landscape", landscape);
+  document.documentElement.classList.toggle("login-landscape", landscape || isTV);
+  if (flavor === "tv" || flavor === "mobile") rememberDeviceKind(flavor);
+  else if (isTV) rememberDeviceKind("tv");
+  else if (!isNativeApp()) rememberDeviceKind("mobile");
   if (!isTV) document.body.classList.remove("tv-channels-open");
   applyTvChrome();
   applyAppVersion();
@@ -317,6 +348,11 @@ function detectDevice() {
   try {
     if (typeof syncChannelViewForDevice === "function") syncChannelViewForDevice();
   } catch (e) {}
+  if (isTV && !wasTv) {
+    try {
+      showDeviceId();
+    } catch (e) {}
+  }
 }
 
 async function refreshNativeTvFlag() {
@@ -339,6 +375,9 @@ async function refreshNativeTvFlag() {
     applyUiMode();
     applyAppVersion();
     initNativeEnginePicker();
+    try {
+      showDeviceId();
+    } catch (e2) {}
     checkNativeApkUpdate();
   } catch (e) {}
 }
@@ -2390,16 +2429,23 @@ function isSplashActive() {
 
 function dismissSplash(instant) {
   const html = document.documentElement;
+  const after = () => {
+    try {
+      detectDevice();
+      showDeviceId();
+    } catch (e) {}
+    if (isLoginScreenActive() && !remoteLoginBusy && !liveSession) initTvLoginFocus();
+  };
   if (html.classList.contains("splash-done")) return;
   if (!html.classList.contains("needs-splash")) {
     html.classList.add("splash-done");
-    if (isLoginScreenActive() && !remoteLoginBusy && !liveSession) initTvLoginFocus();
+    after();
     return;
   }
   if (instant) {
     html.classList.add("splash-done");
     html.classList.remove("needs-splash", "splash-leaving");
-    if (isLoginScreenActive() && !remoteLoginBusy && !liveSession) initTvLoginFocus();
+    after();
     return;
   }
   if (html.classList.contains("splash-leaving")) return;
@@ -2407,7 +2453,7 @@ function dismissSplash(instant) {
   window.setTimeout(() => {
     html.classList.add("splash-done");
     html.classList.remove("needs-splash", "splash-leaving");
-    if (isLoginScreenActive() && !remoteLoginBusy && !liveSession) initTvLoginFocus();
+    after();
   }, 600);
 }
 
@@ -2423,7 +2469,9 @@ function initSplash() {
     return;
   }
   splash.addEventListener("click", () => dismissSplash());
-  window.setTimeout(() => dismissSplash(), SPLASH_MS);
+  const splashMs =
+    document.documentElement.classList.contains("is-native-tv") || isTvLayout() ? 2200 : SPLASH_MS;
+  window.setTimeout(() => dismissSplash(), splashMs);
   prefetchEPG();
 }
 
@@ -2609,22 +2657,36 @@ function enterChannelView(user) {
       } catch (e) {}
     }
   } catch (e) {}
+  detectDevice();
   try {
     const entry = savedLists.find((l) => l.id === activeListId);
     if (entry && activeListId !== ALL_LISTS_ID) tagChannelsWithList(entry);
+  } catch (e) {
+    listLoadLog("ui", "tag listas: " + String((e && e.message) || e));
+  }
+  try {
     renderCategories();
     renderListSelector();
     updateChannelColumnTitle();
+  } catch (e) {
+    const msg = String((e && e.message) || e || "desconocido");
+    listLoadLog("ui", "error al pintar categorías/canales: " + msg);
+    showToast("Error al mostrar canales: " + msg, 10000);
+  }
+  try {
     requestAnimationFrame(() => {
-      paintVirtualWindow(true);
-      if (isTvLayout()) {
-        focusTvCategoryColumn();
-        updateCursorVisuals();
+      try {
+        paintVirtualWindow(true);
+        if (isTvLayout()) {
+          focusTvCategoryColumn();
+          updateCursorVisuals();
+        }
+      } catch (e2) {
+        listLoadLog("ui", "error al pintar rejilla: " + String((e2 && e2.message) || e2));
+        showToast("Error al pintar canales: " + String((e2 && e2.message) || e2), 10000);
       }
     });
-  } catch (e) {
-    showToast("Error al mostrar canales");
-  }
+  } catch (e) {}
   try {
     if (!currentlyPlayingId) restoreLastChannel();
   } catch (e) {}
@@ -7188,7 +7250,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261128a");
+  url.searchParams.set("v", "20261128b");
   window.location.replace(url.toString());
 }
 
