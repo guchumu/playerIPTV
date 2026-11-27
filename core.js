@@ -314,6 +314,9 @@ function detectDevice() {
   applyTvChrome();
   applyAppVersion();
   applySettingsButton();
+  try {
+    if (typeof syncChannelViewForDevice === "function") syncChannelViewForDevice();
+  } catch (e) {}
 }
 
 async function refreshNativeTvFlag() {
@@ -4379,6 +4382,8 @@ const FAV_KEY = "streambox_favorites";
 const HIST_KEY = "streambox_history";
 const SORT_KEY = "streambox_sort";
 const VIEW_KEY = "streambox_channel_view";
+/** Solo "1" si el usuario pulsó el botón lista/cuadrícula (no un default automático). */
+const VIEW_USER_KEY = "streambox_channel_view_user";
 const FAV_NAME = "Favoritos";
 const HIST_NAME = "Recientes";
 const HIST_MAX = 30;
@@ -4708,10 +4713,23 @@ function shouldGroupChannelQualities() {
   return isChannelGrid() && !isTvLayout();
 }
 
+function userChoseChannelView() {
+  try {
+    return localStorage.getItem(VIEW_USER_KEY) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
 function preferredChannelView() {
   try {
     const saved = localStorage.getItem(VIEW_KEY);
-    if (saved === "grid" || saved === "list") return saved;
+    if (saved === "grid" || saved === "list") {
+      // En TV el default es cuadrícula. Un "list" guardado al iniciar antes de
+      // detectar leanback no cuenta como elección del usuario.
+      if (isTvLayout() && saved === "list" && !userChoseChannelView()) return "grid";
+      return saved;
+    }
   } catch (e) {}
   return isTvLayout() ? "grid" : "list";
 }
@@ -4721,6 +4739,7 @@ function applyChannelView(mode, opts) {
   document.body.classList.toggle("channels-as-grid", grid);
   try {
     localStorage.setItem(VIEW_KEY, grid ? "grid" : "list");
+    if (opts && opts.userChoice) localStorage.setItem(VIEW_USER_KEY, "1");
   } catch (e) {}
   const btn = document.getElementById("viewModeBtn");
   if (btn) {
@@ -4739,13 +4758,22 @@ function applyChannelView(mode, opts) {
   }
 }
 
+function syncChannelViewForDevice() {
+  const want = preferredChannelView();
+  const nowGrid = isChannelGrid();
+  if ((want === "grid") === nowGrid) return;
+  applyChannelView(want, {
+    skipPaint: !sourceChannelList || !sourceChannelList.length,
+  });
+}
+
 function initChannelView() {
   applyChannelView(preferredChannelView(), { skipPaint: true });
   const btn = document.getElementById("viewModeBtn");
   if (btn && !btn.dataset.bound) {
     btn.dataset.bound = "1";
     btn.addEventListener("click", () => {
-      applyChannelView(isChannelGrid() ? "list" : "grid");
+      applyChannelView(isChannelGrid() ? "list" : "grid", { userChoice: true });
     });
   }
 }
@@ -7160,7 +7188,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261127a");
+  url.searchParams.set("v", "20261128a");
   window.location.replace(url.toString());
 }
 
