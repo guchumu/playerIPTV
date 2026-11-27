@@ -14,6 +14,17 @@ if (!String.prototype.normalize) {
     return String(this);
   };
 }
+if (!String.prototype.padStart) {
+  String.prototype.padStart = function (targetLength, padString) {
+    const str = String(this);
+    let len = Number(targetLength) || 0;
+    if (str.length >= len) return str;
+    let pad = padString == null ? " " : String(padString);
+    if (!pad.length) pad = " ";
+    const fill = new Array(len - str.length + 1).join(pad);
+    return fill.slice(0, len - str.length) + str;
+  };
+}
 
 const EPG_URL = "epg_api.php";
 const APP_VERSION = "1.0.17";
@@ -3777,8 +3788,15 @@ function refreshVisibleChannelStats() {
 }
 
 function formatTime(date) {
-  if (!date || isNaN(date.getTime())) return "--:--";
-  return date.getHours().toString().padStart(2, "0") + ":" + date.getMinutes().toString().padStart(2, "0");
+  try {
+    const d = date instanceof Date ? date : new Date(date);
+    if (!d || typeof d.getTime !== "function" || isNaN(d.getTime())) return "--:--";
+    const h = d.getHours();
+    const m = d.getMinutes();
+    return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+  } catch (e) {
+    return "--:--";
+  }
 }
 
 /********** CARGAR Y PARSEAR M3U **********/
@@ -7250,7 +7268,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261128b");
+  url.searchParams.set("v", "20261128c");
   window.location.replace(url.toString());
 }
 

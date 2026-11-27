@@ -21,10 +21,13 @@ html, body {
   display: none;
   position: fixed;
   inset: 0;
-  z-index: 6000;
+  z-index: 9999;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 28%, #1e1b4b 0%, #111827 48%, #020617 100%);
+  /* Fondo sólido primero: en algunos WebView de TV el degradado se veía transparente
+     y se filtraba el login (QR) detrás del splash. */
+  background-color: #020617;
+  background-image: radial-gradient(circle at 50% 28%, #1e1b4b 0%, #111827 48%, #020617 100%);
   color: #f9fafb;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -33,6 +36,11 @@ html, body {
 html.needs-splash #splashScreen {
   display: flex;
   opacity: 1;
+}
+html.needs-splash #loginScreen,
+html.needs-splash.splash-leaving #loginScreen {
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 html.needs-splash.splash-leaving #splashScreen {
   opacity: 0;
