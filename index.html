@@ -37,19 +37,26 @@
           var kind = "";
           try { kind = localStorage.getItem("streambox_device_kind") || ""; } catch (e) {}
           var n = window.StreamBoxNative;
+          // El WebView de TV a menudo mide ≤768 CSS px: splash grande en landscape
+          // sin marcar el móvil como televisor.
+          var landscape = w >= h && w >= 600;
           var forceTv =
             (n && (n.isTv === true || n.flavor === "tv")) ||
             kind === "tv" ||
             /StreamBoxTV|Leanback/i.test(ua) ||
             (/Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD)/i.test(ua)) ||
-            /AFT|AmazonWebAppPlatform/i.test(ua) ||
-            (w >= h && w >= 960);
-          if (w >= h && w >= 900) document.documentElement.classList.add("login-landscape");
+            /AFT|AmazonWebAppPlatform/i.test(ua);
+          if (landscape) document.documentElement.classList.add("login-landscape");
           if (forceTv) {
             document.documentElement.classList.add("is-native-tv", "login-landscape");
-            document.addEventListener("DOMContentLoaded", function () {
-              if (document.body) document.body.classList.add("is-tv");
-            });
+            try { localStorage.setItem("streambox_device_kind", "tv"); } catch (e2) {}
+            function markTvBody() {
+              if (!document.body) return;
+              document.body.classList.add("is-tv");
+              document.body.classList.remove("is-mobile");
+            }
+            markTvBody();
+            document.addEventListener("DOMContentLoaded", markTvBody);
           }
           var s = JSON.parse(localStorage.getItem("xtream_user") || "null");
           if (s && ((s.username && s.password) || s.pwEnc || s.m3uUrl)) {
@@ -78,7 +85,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261128f" />
+      <link rel="stylesheet" href="style.css?v=20261128g" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -320,11 +327,16 @@
     </div>
 
     <div id="appToast" hidden></div>
-    <div id="apkUpdateBanner" class="apk-update-banner" hidden>
-        <p>Hay una app nueva (mejor buffer, menos cortes). La web ya está al día; hace falta instalar el APK.</p>
-        <div class="apk-update-actions">
-            <a id="apkUpdateLink" class="apk-update-link" href="downloads/">Descargar</a>
-            <button type="button" id="apkUpdateLaterBtn">Más tarde</button>
+    <div id="apkUpdateBanner" class="apk-update-banner" hidden role="dialog" aria-modal="true" aria-labelledby="apkUpdateTitle">
+        <div class="apk-update-card">
+            <h2 id="apkUpdateTitle">App nueva disponible</h2>
+            <p id="apkUpdateMsg">Mejor buffer y menos cortes. Se descarga e instala sola; confirma en el instalador del sistema si te lo pide.</p>
+            <p id="apkUpdateStatus" class="apk-update-status" hidden></p>
+            <div class="apk-update-actions">
+                <button type="button" id="apkUpdateInstallBtn" class="apk-update-link">Instalar ahora</button>
+                <a id="apkUpdateLink" class="apk-update-link apk-update-fallback" href="downloads/" hidden>Descargar</a>
+                <button type="button" id="apkUpdateLaterBtn">Más tarde</button>
+            </div>
         </div>
     </div>
 
@@ -454,6 +466,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261128f"></script>
+    <script src="core.js?v=20261128g"></script>
 </body>
 </html>

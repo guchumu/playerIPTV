@@ -63,6 +63,7 @@ PERMISOS = [
     "android.permission.INTERNET",
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.WAKE_LOCK",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
 ]
 
 ATRIBUTOS_APP = {

@@ -9,7 +9,9 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import android.webkit.WebView;
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.JSObject;
@@ -17,9 +19,15 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.concurrent.Executors;
 
 /**
  * Dice a la web si este aparato es televisor (leanback) o móvil.
@@ -85,7 +93,7 @@ public class StreamBoxPlugin extends Plugin {
     }
 
     /** Sube esto cuando el buffer/player nativo cambie de verdad (avisar APK vieja). */
-    public static final int PLAYER_BUILD = 3;
+    public static final int PLAYER_BUILD = 4;
 
     static String versionName(Context ctx) {
         if (ctx == null) return "";
@@ -122,8 +130,9 @@ public class StreamBoxPlugin extends Plugin {
             + PLAYER_BUILD
             + "});"
             + (isTv
-                ? "document.documentElement.classList.add('is-native-tv');"
-                    + "function a(){if(document.body)document.body.classList.add('is-tv');}"
+                ? "document.documentElement.classList.add('is-native-tv','login-landscape');"
+                    + "try{localStorage.setItem('streambox_device_kind','tv');}catch(e){}"
+                    + "function a(){if(document.body){document.body.classList.add('is-tv');document.body.classList.remove('is-mobile');}}"
                     + "a();"
                     + "if(!document.body)document.addEventListener('DOMContentLoaded',a);"
                 : "document.documentElement.classList.remove('is-native-tv');"
@@ -240,5 +249,129 @@ public class StreamBoxPlugin extends Plugin {
                 call.reject("No se pudieron abrir los ajustes");
             }
         }
+    }
+
+    /**
+     * Descarga el APK e inicia el instalador del sistema (confirmación de Android).
+     * Así el mando no tiene que “llegar” al banner: la web lo lanza sola.
+     */
+    @PluginMethod
+    public void installApk(PluginCall call) {
+        final String url = call.getString("url");
+        if (url == null || url.trim().isEmpty()) {
+            call.reject("Falta la URL del APK");
+            return;
+        }
+        final Context ctx = getContext();
+        final Activity act = getActivity();
+        if (ctx == null || act == null) {
+            call.reject("Sin actividad");
+            return;
+        }
+        emitApk("downloading", 0, null);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            File apk = null;
+            try {
+                apk = descargarApk(ctx, url.trim());
+                final File listo = apk;
+                act.runOnUiThread(() -> {
+                    try {
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            PackageManager pm = ctx.getPackageManager();
+                            if (pm != null && !pm.canRequestPackageInstalls()) {
+                                try {
+                                    Intent perm = new Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:" + ctx.getPackageName())
+                                    );
+                                    perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    act.startActivity(perm);
+                                } catch (Throwable ignored) {}
+                            }
+                        }
+                        lanzarInstalador(ctx, act, listo);
+                        emitApk("installing", 100, null);
+                        JSObject ok = new JSObject();
+                        ok.put("ok", true);
+                        call.resolve(ok);
+                    } catch (Throwable t) {
+                        String msg = t.getMessage() != null ? t.getMessage() : "No se pudo instalar";
+                        emitApk("error", 0, msg);
+                        call.reject(msg);
+                    }
+                });
+            } catch (Throwable t) {
+                String msg = t.getMessage() != null ? t.getMessage() : "No se pudo descargar";
+                emitApk("error", 0, msg);
+                call.reject(msg);
+            }
+        });
+    }
+
+    private void emitApk(String status, int progress, String error) {
+        try {
+            JSObject ev = new JSObject();
+            ev.put("status", status);
+            ev.put("progress", progress);
+            if (error != null) ev.put("error", error);
+            notifyListeners("apkInstall", ev);
+        } catch (Throwable ignored) {}
+    }
+
+    private static File descargarApk(Context ctx, String urlStr) throws Exception {
+        File dir = new File(ctx.getCacheDir(), "apk-updates");
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new IllegalStateException("Sin carpeta de descarga");
+        }
+        File out = new File(dir, "streambox-update.apk");
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(20000);
+        conn.setReadTimeout(120000);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", "StreamBoxIPTV/" + PLAYER_BUILD);
+        int code = conn.getResponseCode();
+        if (code < 200 || code >= 300) {
+            throw new IllegalStateException("HTTP " + code);
+        }
+        try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) >= 0) {
+                fos.write(buf, 0, n);
+            }
+            fos.flush();
+        } finally {
+            conn.disconnect();
+        }
+        if (!out.isFile() || out.length() < 1024) {
+            throw new IllegalStateException("APK vacío o incompleto");
+        }
+        return out;
+    }
+
+    private static void lanzarInstalador(Context ctx, Activity act, File apk) {
+        Uri uri = uriApk(ctx, apk);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        act.startActivity(intent);
+    }
+
+    private static Uri uriApk(Context ctx, File apk) {
+        String[] authorities = new String[] {
+            ctx.getPackageName() + ".fileprovider",
+            ctx.getPackageName() + ".provider",
+            ctx.getPackageName() + ".capacitor.fileprovider",
+        };
+        for (String auth : authorities) {
+            try {
+                return FileProvider.getUriForFile(ctx, auth, apk);
+            } catch (Throwable ignored) {}
+        }
+        if (Build.VERSION.SDK_INT < 24) {
+            return Uri.fromFile(apk);
+        }
+        throw new IllegalStateException("Sin FileProvider para el APK");
     }
 }

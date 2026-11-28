@@ -309,6 +309,7 @@ function detectDevice() {
   try {
     flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
   } catch (e) {}
+  const htmlNativeTv = document.documentElement.classList.contains("is-native-tv");
   const isFireTV = /AFT|AmazonWebAppPlatform|Silk/i.test(ua);
   const isAndroidTV = /Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD)/i.test(ua);
   const markedTv = /StreamBoxTV|Leanback/i.test(ua);
@@ -317,7 +318,7 @@ function detectDevice() {
   const w = Math.max(window.innerWidth || 0, (window.screen && screen.width) || 0);
   const h = Math.max(window.innerHeight || 0, (window.screen && screen.height) || 0);
   const wide = w >= 960;
-  const landscape = w >= h && w >= 900;
+  const landscape = w >= h && w >= 600;
   const rememberedTv = rememberedDeviceKind() === "tv";
   const heuristicTV =
     flavor !== "mobile" &&
@@ -325,6 +326,7 @@ function detectDevice() {
       isAndroidTV ||
       markedTv ||
       rememberedTv ||
+      htmlNativeTv ||
       (coarse && noHover && wide && h >= 500) ||
       (isNativeApp() && landscape && flavor !== "mobile"));
   const wasTv = document.body.classList.contains("is-tv");
@@ -332,6 +334,7 @@ function detectDevice() {
   const isTV =
     flavor === "tv" ||
     nativeTv === true ||
+    (htmlNativeTv && flavor !== "mobile") ||
     rememberedTv ||
     markedTv ||
     (!isNativeApp() && nativeTv !== false && heuristicTV) ||
@@ -396,6 +399,9 @@ async function refreshNativeTvFlag() {
 }
 
 const APK_UPDATE_SNOOZE_KEY = "streambox_apk_update_snooze";
+let apkUpdateUrl = "";
+let apkUpdateBusy = false;
+let apkUpdateFocus = 0;
 
 function nativePlayerBuild() {
   try {
@@ -407,9 +413,15 @@ function nativePlayerBuild() {
   }
 }
 
+function isApkUpdateOpen() {
+  const el = document.getElementById("apkUpdateBanner");
+  return !!(el && !el.hidden);
+}
+
 function hideApkUpdateBanner() {
   const el = document.getElementById("apkUpdateBanner");
   if (el) el.hidden = true;
+  apkUpdateBusy = false;
 }
 
 function snoozeApkUpdate() {
@@ -417,6 +429,144 @@ function snoozeApkUpdate() {
     localStorage.setItem(APK_UPDATE_SNOOZE_KEY, String(Date.now() + 3 * 24 * 60 * 60 * 1000));
   } catch (e) {}
   hideApkUpdateBanner();
+}
+
+function apkUpdateActions() {
+  return [
+    document.getElementById("apkUpdateInstallBtn"),
+    document.getElementById("apkUpdateLaterBtn"),
+    document.getElementById("apkUpdateLink"),
+  ].filter((el) => el && !el.hidden);
+}
+
+function focusApkUpdateAction(idx) {
+  const actions = apkUpdateActions();
+  if (!actions.length) return;
+  apkUpdateFocus = Math.max(0, Math.min(actions.length - 1, idx | 0));
+  actions.forEach((el, i) => {
+    el.classList.toggle("cursor", i === apkUpdateFocus);
+    if (i === apkUpdateFocus) {
+      try {
+        el.focus({ preventScroll: true });
+      } catch (e) {
+        try {
+          el.focus();
+        } catch (e2) {}
+      }
+    }
+  });
+}
+
+function setApkUpdateStatus(text) {
+  const status = document.getElementById("apkUpdateStatus");
+  if (!status) return;
+  if (!text) {
+    status.hidden = true;
+    status.textContent = "";
+    return;
+  }
+  status.hidden = false;
+  status.textContent = text;
+}
+
+function streamBoxPlugin() {
+  try {
+    const cap = window.Capacitor;
+    return (cap && cap.Plugins && cap.Plugins.StreamBox) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function startApkInstall(url) {
+  const target = url || apkUpdateUrl;
+  if (!target || apkUpdateBusy) return;
+  apkUpdateBusy = true;
+  setApkUpdateStatus("Descargando la app…");
+  const plugin = streamBoxPlugin();
+  if (plugin && typeof plugin.installApk === "function") {
+    try {
+      if (typeof plugin.addListener === "function" && !plugin.__apkInstallBound) {
+        plugin.__apkInstallBound = true;
+        plugin.addListener("apkInstall", (ev) => {
+          if (!ev) return;
+          if (ev.status === "downloading") setApkUpdateStatus("Descargando la app…");
+          else if (ev.status === "installing") setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
+          else if (ev.status === "error") {
+            setApkUpdateStatus(ev.error || "Error al instalar");
+            apkUpdateBusy = false;
+          }
+        });
+      }
+      await plugin.installApk({ url: target });
+      setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
+      return;
+    } catch (e) {
+      setApkUpdateStatus("No se pudo instalar sola. Usa Instalar / Descargar.");
+      apkUpdateBusy = false;
+    }
+  }
+  // APK antigua sin installApk: abrir la URL (Downloader / navegador del TV).
+  try {
+    const link = document.getElementById("apkUpdateLink");
+    if (link) {
+      link.hidden = false;
+      link.href = target;
+    }
+    window.location.assign(target);
+  } catch (e) {
+    setApkUpdateStatus("Abre Descargar con OK.");
+    apkUpdateBusy = false;
+    focusApkUpdateAction(0);
+  }
+}
+
+function bindApkUpdateUi() {
+  const install = document.getElementById("apkUpdateInstallBtn");
+  const later = document.getElementById("apkUpdateLaterBtn");
+  const link = document.getElementById("apkUpdateLink");
+  if (install && !install._bound) {
+    install._bound = true;
+    install.addEventListener("click", (e) => {
+      e.preventDefault();
+      startApkInstall(apkUpdateUrl);
+    });
+  }
+  if (later && !later._bound) {
+    later._bound = true;
+    later.addEventListener("click", snoozeApkUpdate);
+  }
+  if (link && !link._bound) {
+    link._bound = true;
+    link.addEventListener("click", () => {
+      setApkUpdateStatus("Descarga iniciada…");
+    });
+  }
+}
+
+function handleApkUpdateKeys(e) {
+  if (!isApkUpdateOpen()) return false;
+  const arrows = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+  if (arrows.includes(e.key) || isConfirmKey(e) || e.key === "Enter" || e.key === "OK" || e.key === "Select") {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  const actions = apkUpdateActions();
+  if (!actions.length) return true;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+    focusApkUpdateAction(apkUpdateFocus + 1);
+    return true;
+  }
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+    focusApkUpdateAction(apkUpdateFocus - 1);
+    return true;
+  }
+  if (isConfirmKey(e) || e.key === "Enter" || e.key === "OK" || e.key === "Select") {
+    const el = actions[apkUpdateFocus] || actions[0];
+    if (el) el.click();
+    return true;
+  }
+  return true;
 }
 
 async function checkNativeApkUpdate() {
@@ -442,21 +592,28 @@ async function checkNativeApkUpdate() {
   }
   const banner = document.getElementById("apkUpdateBanner");
   const link = document.getElementById("apkUpdateLink");
-  const later = document.getElementById("apkUpdateLaterBtn");
-  if (!banner || !link) return;
+  if (!banner) return;
   const flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
-  const apk = flavor === "tv" ? data.tvApk || "downloads/tv.apk" : data.androidApk || "downloads/android.apk";
+  const apk = flavor === "tv" || isTvLayout() || isTvChrome()
+    ? data.tvApk || "downloads/tv.apk"
+    : data.androidApk || "downloads/android.apk";
   try {
-    link.href = new URL(apk, window.location.href).href;
+    apkUpdateUrl = new URL(apk, window.location.href).href;
   } catch (e) {
-    link.href = apk;
+    apkUpdateUrl = apk;
   }
-  link.setAttribute("download", flavor === "tv" ? "streambox-tv.apk" : "streambox-android.apk");
+  if (link) {
+    link.href = apkUpdateUrl;
+    link.setAttribute("download", flavor === "tv" ? "streambox-tv.apk" : "streambox-android.apk");
+    // Con plugin nativo el botón Instalar basta; el enlace queda de respaldo.
+    link.hidden = !!(streamBoxPlugin() && typeof streamBoxPlugin().installApk === "function");
+  }
+  bindApkUpdateUi();
   banner.hidden = false;
-  if (later && !later._bound) {
-    later._bound = true;
-    later.addEventListener("click", snoozeApkUpdate);
-  }
+  setApkUpdateStatus("Preparando descarga…");
+  focusApkUpdateAction(0);
+  // Autoinstalación: no hace falta llegar al banner con el mando.
+  startApkInstall(apkUpdateUrl);
 }
 
 detectDevice();
@@ -7323,7 +7480,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261128f");
+  url.searchParams.set("v", "20261128g");
   window.location.replace(url.toString());
 }
 
@@ -7541,6 +7698,15 @@ document.addEventListener("keydown", (e) => {
       dismissSplash();
     }
     return;
+  }
+
+  if (isApkUpdateOpen()) {
+    if (BACK_KEYS.includes(e.key) || BACK_KEYCODES.includes(e.keyCode)) {
+      e.preventDefault();
+      snoozeApkUpdate();
+      return;
+    }
+    if (handleApkUpdateKeys(e)) return;
   }
 
   const digit = e.key >= "0" && e.key <= "9" ? e.key : "";

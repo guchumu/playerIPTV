@@ -107,8 +107,8 @@ html.login-landscape .splash-hint-touch { display: none; }
 body.is-tv .splash-hint-tv,
 html.is-native-tv .splash-hint-tv,
 html.login-landscape .splash-hint-tv { display: inline; }
-/* Antes de saber si es tele: landscape grande = splash de TV, no de móvil. */
-@media (orientation: landscape) and (min-width: 900px) {
+/* Antes de saber si es tele: landscape (WebView TV suele medir &lt;900 CSS px). */
+@media (orientation: landscape) and (min-width: 600px) {
   .splash-logo { width: 176px; height: 176px; }
   .splash-title { font-size: 2.9rem; }
   .splash-tagline { font-size: 1.35rem; }
@@ -1000,7 +1000,7 @@ body.channels-as-grid .channels-grid {
   text-align: left;
 }
 @media (max-width: 1200px) {
-  body:not(.is-tv) .channel-chno { display: inline; }
+  html:not(.is-native-tv) body:not(.is-tv) .channel-chno { display: inline; }
 }
 .fav-btn {
   flex-shrink: 0;
@@ -1595,7 +1595,7 @@ body.is-tv .ad-slot {
 }
 body.is-tv .ad-slot img { max-height: 108px; }
 @media (max-width: 1200px) {
-  body:not(.is-tv) .ad-slot { display: none !important; }
+  html:not(.is-native-tv) body:not(.is-tv) .ad-slot { display: none !important; }
 }
 
 .track-control {
@@ -1897,43 +1897,60 @@ html.is-debug .debug-overlay.is-open {
 
 .apk-update-banner {
   position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
-  z-index: 4100;
-  width: min(520px, calc(100vw - 24px));
-  padding: 0.85rem 1rem;
-  background: rgba(15, 23, 42, 0.97);
-  border: 1px solid #f59e0b;
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(2, 6, 23, 0.82);
   color: #f8fafc;
 }
 .apk-update-banner[hidden] { display: none !important; }
+.apk-update-card {
+  width: min(560px, calc(100vw - 32px));
+  padding: 1.25rem 1.35rem 1.15rem;
+  background: rgba(15, 23, 42, 0.98);
+  border: 2px solid #f59e0b;
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+.apk-update-banner h2 {
+  margin: 0 0 0.55rem;
+  font-size: 1.35rem;
+  color: #fbbf24;
+}
 .apk-update-banner p {
-  margin: 0 0 0.65rem;
-  font-size: 0.92rem;
-  line-height: 1.35;
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.apk-update-status {
+  color: #93c5fd;
+  font-weight: 650;
 }
 .apk-update-actions {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  gap: 10px;
+  align-items: stretch;
+  flex-wrap: wrap;
 }
 .apk-update-link,
-#apkUpdateLaterBtn {
-  flex: 1;
+#apkUpdateLaterBtn,
+#apkUpdateInstallBtn {
+  flex: 1 1 140px;
   text-align: center;
   text-decoration: none;
   border: 0;
-  border-radius: 8px;
-  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  padding: 0.85rem 0.9rem;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
-  min-height: 44px;
+  min-height: 52px;
 }
-.apk-update-link {
+.apk-update-link,
+#apkUpdateInstallBtn {
   background: #f59e0b;
   color: #111827;
 }
@@ -1941,10 +1958,32 @@ html.is-debug .debug-overlay.is-open {
   background: #334155;
   color: #f8fafc;
 }
-body.is-tv .apk-update-banner {
-  bottom: 18px;
-  width: min(640px, calc(100vw - 32px));
-  font-size: 1rem;
+.apk-update-link:focus,
+#apkUpdateInstallBtn:focus,
+#apkUpdateLaterBtn:focus,
+.apk-update-link.cursor,
+#apkUpdateInstallBtn.cursor,
+#apkUpdateLaterBtn.cursor {
+  outline: 3px solid #22d3ee;
+  outline-offset: 3px;
+}
+body.is-tv .apk-update-card,
+html.is-native-tv .apk-update-card {
+  width: min(720px, calc(100vw - 48px));
+  padding: 1.5rem 1.6rem;
+}
+body.is-tv .apk-update-banner h2,
+html.is-native-tv .apk-update-banner h2 { font-size: 1.7rem; }
+body.is-tv .apk-update-banner p,
+html.is-native-tv .apk-update-banner p { font-size: 1.15rem; }
+body.is-tv .apk-update-link,
+body.is-tv #apkUpdateInstallBtn,
+body.is-tv #apkUpdateLaterBtn,
+html.is-native-tv .apk-update-link,
+html.is-native-tv #apkUpdateInstallBtn,
+html.is-native-tv #apkUpdateLaterBtn {
+  min-height: 58px;
+  font-size: 1.1rem;
 }
 
 .zap-overlay {
@@ -2405,7 +2444,7 @@ body.is-tv .tv-fav-empty {
 }
 
 /********** MÓVILES: vídeo arriba, chips, lista de canales **********/
-/* Importante: body:not(.is-tv) — el WebView de la tele a menudo mide ≤768px
+/* Importante: html:not(.is-native-tv) body:not(.is-tv) — el WebView de la tele a menudo mide ≤768px
    y, si no se excluye, categorías y canales salen al 100% de ancho apilados. */
 @media (max-width: 768px) {
   html, body {
@@ -2413,34 +2452,34 @@ body.is-tv .tv-fav-empty {
     height: 100dvh;
     overflow: hidden;
   }
-  body:not(.is-tv) #loginScreen {
+  html:not(.is-native-tv) body:not(.is-tv) #loginScreen {
     overflow-y: auto;
     padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
-  body:not(.is-tv) .login-container { width: 100%; padding: 1.6rem 1.2rem; }
-  body:not(.is-tv) .login-body { grid-template-columns: 1fr; }
-  body:not(.is-tv) .login-logo { width: 72px; height: 72px; }
+  html:not(.is-native-tv) body:not(.is-tv) .login-container { width: 100%; padding: 1.6rem 1.2rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .login-body { grid-template-columns: 1fr; }
+  html:not(.is-native-tv) body:not(.is-tv) .login-logo { width: 72px; height: 72px; }
 
-  body:not(.is-tv) #mainScreen {
+  html:not(.is-native-tv) body:not(.is-tv) #mainScreen {
     height: 100%;
     height: 100dvh;
     overflow: hidden;
   }
-  body:not(.is-tv) .compact-header {
+  html:not(.is-native-tv) body:not(.is-tv) .compact-header {
     flex-shrink: 0;
     gap: 0.4rem;
     padding-top: max(0.4rem, env(safe-area-inset-top));
     padding-left: max(0.8rem, env(safe-area-inset-left));
     padding-right: max(0.8rem, env(safe-area-inset-right));
   }
-  body:not(.is-tv) .header-left h1 { font-size: 0.95rem; }
-  body:not(.is-tv) .header-version { display: none; }
-  body:not(.is-tv) .buffer-control { display: none !important; }
+  html:not(.is-native-tv) body:not(.is-tv) .header-left h1 { font-size: 0.95rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .header-version { display: none; }
+  html:not(.is-native-tv) body:not(.is-tv) .buffer-control { display: none !important; }
   body.use-settings-menu .header-settings-hide { display: none !important; }
   body.use-settings-menu #settingsBtn { display: inline-flex; }
-  body:not(.is-tv) .header-right { min-width: 0; gap: 0.3rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .header-right { min-width: 0; gap: 0.3rem; }
 
-  body:not(.is-tv) .main-container {
+  html:not(.is-native-tv) body:not(.is-tv) .main-container {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
@@ -2448,13 +2487,13 @@ body.is-tv .tv-fav-empty {
     height: auto;
     overflow: hidden;
   }
-  body:not(.is-tv) .player-column,
-  body:not(.is-tv) .categories-column,
-  body:not(.is-tv) .channels-column {
+  html:not(.is-native-tv) body:not(.is-tv) .player-column,
+  html:not(.is-native-tv) body:not(.is-tv) .categories-column,
+  html:not(.is-native-tv) body:not(.is-tv) .channels-column {
     width: 100%;
     max-height: none;
   }
-  body:not(.is-tv) .player-column {
+  html:not(.is-native-tv) body:not(.is-tv) .player-column {
     order: 1;
     flex: 0 0 auto;
     height: auto;
@@ -2464,7 +2503,7 @@ body.is-tv .tv-fav-empty {
     flex-direction: column;
     overflow: visible;
   }
-  body:not(.is-tv) .categories-column {
+  html:not(.is-native-tv) body:not(.is-tv) .categories-column {
     order: 2;
     flex: 0 0 auto;
     height: auto;
@@ -2476,7 +2515,7 @@ body.is-tv .tv-fav-empty {
     padding-right: max(10px, env(safe-area-inset-right));
     border-bottom: 1px solid rgba(255,255,255,0.1);
   }
-  body:not(.is-tv) .channels-column {
+  html:not(.is-native-tv) body:not(.is-tv) .channels-column {
     order: 3;
     flex: 1 1 auto;
     min-height: 0;
@@ -2488,16 +2527,16 @@ body.is-tv .tv-fav-empty {
     padding-bottom: max(8px, env(safe-area-inset-bottom));
     overflow: hidden;
   }
-  body:not(.is-tv) .video-wrapper { border-radius: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; box-shadow: none; margin: 0; }
-  body:not(.is-tv) .epg-timeline-box { display: none !important; }
-  body:not(.is-tv) .epg-slot { min-width: 72px; max-width: 160px; font-size: 0.7rem; padding: 4px 6px; }
-  body:not(.is-tv) .epg-slot.is-now,
-  body:not(.is-tv) .epg-slot.is-open { min-width: 120px; max-width: 240px; padding: 8px 10px; }
-  body:not(.is-tv) .playback-status { margin: 8px 10px 0; flex-shrink: 0; }
-  body:not(.is-tv) .player-debug { margin: 8px 10px 0; }
-  body:not(.is-tv) .track-control { font-size: 0.65rem; }
-  body:not(.is-tv) .track-control select { max-width: 84px; }
-  body:not(.is-tv) .categories-list {
+  html:not(.is-native-tv) body:not(.is-tv) .video-wrapper { border-radius: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; box-shadow: none; margin: 0; }
+  html:not(.is-native-tv) body:not(.is-tv) .epg-timeline-box { display: none !important; }
+  html:not(.is-native-tv) body:not(.is-tv) .epg-slot { min-width: 72px; max-width: 160px; font-size: 0.7rem; padding: 4px 6px; }
+  html:not(.is-native-tv) body:not(.is-tv) .epg-slot.is-now,
+  html:not(.is-native-tv) body:not(.is-tv) .epg-slot.is-open { min-width: 120px; max-width: 240px; padding: 8px 10px; }
+  html:not(.is-native-tv) body:not(.is-tv) .playback-status { margin: 8px 10px 0; flex-shrink: 0; }
+  html:not(.is-native-tv) body:not(.is-tv) .player-debug { margin: 8px 10px 0; }
+  html:not(.is-native-tv) body:not(.is-tv) .track-control { font-size: 0.65rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .track-control select { max-width: 84px; }
+  html:not(.is-native-tv) body:not(.is-tv) .categories-list {
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
@@ -2509,16 +2548,16 @@ body.is-tv .tv-fav-empty {
     gap: 8px;
     -webkit-overflow-scrolling: touch;
   }
-  body:not(.is-tv) .category-btn {
+  html:not(.is-native-tv) body:not(.is-tv) .category-btn {
     width: auto;
     margin-bottom: 0;
     flex: 0 0 auto;
     min-height: 44px;
     white-space: nowrap;
   }
-  body:not(.is-tv) .channels-column h2 { display: none; }
-  body:not(.is-tv) .channels-toolbar { margin-bottom: 8px; }
-  body:not(.is-tv) .channels-list {
+  html:not(.is-native-tv) body:not(.is-tv) .channels-column h2 { display: none; }
+  html:not(.is-native-tv) body:not(.is-tv) .channels-toolbar { margin-bottom: 8px; }
+  html:not(.is-native-tv) body:not(.is-tv) .channels-list {
     flex: 1 1 auto;
     min-height: 0;
     height: auto;
@@ -2527,26 +2566,26 @@ body.is-tv .tv-fav-empty {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
     -webkit-overflow-scrolling: touch;
   }
-  body:not(.is-tv) .channels-grid { grid-template-columns: minmax(0, 1fr); gap: 5px; }
-  body:not(.is-tv).channels-as-grid .channels-grid {
+  html:not(.is-native-tv) body:not(.is-tv) .channels-grid { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  html:not(.is-native-tv) body:not(.is-tv).channels-as-grid .channels-grid {
     grid-template-columns: repeat(var(--channel-cols, 2), minmax(0, 1fr));
     gap: 8px;
   }
-  body:not(.is-tv) .channel-item { min-height: 64px; height: 64px; max-height: 64px; }
-  body:not(.is-tv).channels-as-grid .channel-item,
-  body:not(.is-tv).ui-large.channels-as-grid .channel-item {
+  html:not(.is-native-tv) body:not(.is-tv) .channel-item { min-height: 64px; height: 64px; max-height: 64px; }
+  html:not(.is-native-tv) body:not(.is-tv).channels-as-grid .channel-item,
+  html:not(.is-native-tv) body:not(.is-tv).ui-large.channels-as-grid .channel-item {
     min-height: 168px;
     height: 168px;
     max-height: 168px;
   }
-  body:not(.is-tv).channels-as-grid .channel-logo,
-  body:not(.is-tv).channels-as-grid .channel-logo-fallback,
-  body:not(.is-tv).ui-large.channels-as-grid .channel-logo,
-  body:not(.is-tv).ui-large.channels-as-grid .channel-logo-fallback {
+  html:not(.is-native-tv) body:not(.is-tv).channels-as-grid .channel-logo,
+  html:not(.is-native-tv) body:not(.is-tv).channels-as-grid .channel-logo-fallback,
+  html:not(.is-native-tv) body:not(.is-tv).ui-large.channels-as-grid .channel-logo,
+  html:not(.is-native-tv) body:not(.is-tv).ui-large.channels-as-grid .channel-logo-fallback {
     width: 64px;
     height: 64px;
   }
-  body:not(.is-tv) .header-right span { display: none; }
+  html:not(.is-native-tv) body:not(.is-tv) .header-right span { display: none; }
 }
 
 /* Tele con WebView “estrecho”: categorías | cuadrícula, nunca apilar. */
@@ -2586,14 +2625,14 @@ html.is-native-tv body.channels-as-grid .channels-grid {
 /* iPhone X apaisado mide 812×375: no entra en max-width:768px y caería
    en el grid de tablet. Se mantiene vídeo usable sin tocar TV ni desktop. */
 @media (orientation: landscape) and (max-height: 500px) and (hover: none) {
-  body:not(.is-tv) .video-wrapper {
+  html:not(.is-native-tv) body:not(.is-tv) .video-wrapper {
     max-height: min(56dvh, calc(100dvh - 7rem));
     width: 100%;
     height: auto;
     aspect-ratio: 16 / 9;
   }
-  body:not(.is-tv) .epg-timeline-box { display: none !important; }
-  body:not(.is-tv) .compact-header {
+  html:not(.is-native-tv) body:not(.is-tv) .epg-timeline-box { display: none !important; }
+  html:not(.is-native-tv) body:not(.is-tv) .compact-header {
     padding-left: max(0.8rem, env(safe-area-inset-left));
     padding-right: max(0.8rem, env(safe-area-inset-right));
   }
