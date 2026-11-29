@@ -13,24 +13,30 @@ import androidx.media3.exoplayer.LoadControl;
 
 /**
  * Buffer y desfase del vivo pensados para IPTV (listas cortas, red irregular).
- * Sin esto Exo arranca al filo y se corta en cuanto falla un segmento.
+ *
+ * Ojo: un targetOffset de 20–30 s con playlists de 3–4 segmentos deja a Exo
+ * en BUFFERING eterno (no hay ventana para “ir tan atrás”). Valores moderados
+ * + arranque pronto: imagen ya, y colchón mientras suena.
  */
 @UnstableApi
 public final class ExoLiveTune {
-    /** Segundos mínimos de colchón que Exo intenta mantener. */
-    public static final int MIN_BUFFER_MS = 20_000;
-    /** Tope de buffer (en vivo el origen no da más de unos pocos segmentos). */
-    public static final int MAX_BUFFER_MS = 60_000;
-    /** No arrancar hasta tener esto (evita el primer corte a los 2 s). */
-    public static final int PLAYBACK_MS = 3_500;
-    /** Tras un underrun, no reanudar hasta tener esto. */
-    public static final int REBUFFER_MS = 6_000;
-    /** Reproducir ~N ms por detrás del borde vivo = carrerilla real. */
-    public static final long LIVE_TARGET_OFFSET_MS = 28_000L;
-    public static final long LIVE_MIN_OFFSET_MS = 16_000L;
-    public static final long LIVE_MAX_OFFSET_MS = 70_000L;
-    /** Si lleva buffering más de esto, se recarga el mismo canal. */
-    public static final long STALL_RELOAD_MS = 8_000L;
+    /** Colchón que Exo intenta mantener una vez en marcha. */
+    public static final int MIN_BUFFER_MS = 12_000;
+    /** Tope de buffer (el origen IPTV rara vez da más). */
+    public static final int MAX_BUFFER_MS = 45_000;
+    /** Arrancar en cuanto haya esto (no esperar el minBuffer entero). */
+    public static final int PLAYBACK_MS = 1_800;
+    /** Tras un underrun, reanudar con esto. */
+    public static final int REBUFFER_MS = 3_500;
+    /**
+     * Desfase respecto al borde vivo. ~8–12 s suele caber en listas IPTV;
+     * 28 s no: muchos canales solo publican ~15–20 s de ventana.
+     */
+    public static final long LIVE_TARGET_OFFSET_MS = 10_000L;
+    public static final long LIVE_MIN_OFFSET_MS = 4_000L;
+    public static final long LIVE_MAX_OFFSET_MS = 35_000L;
+    /** Si lleva buffering de más, recargar el mismo MediaItem. */
+    public static final long STALL_RELOAD_MS = 12_000L;
 
     private ExoLiveTune() {}
 
@@ -68,7 +74,6 @@ public final class ExoLiveTune {
     public static final class StallWatch {
         private final ExoPlayer player;
         private final Handler handler = new Handler(Looper.getMainLooper());
-        private boolean armed;
         private int reloads;
         private final Runnable fire = new Runnable() {
             @Override
@@ -100,7 +105,6 @@ public final class ExoLiveTune {
             if (state == Player.STATE_BUFFERING) {
                 handler.postDelayed(fire, STALL_RELOAD_MS);
             } else if (state == Player.STATE_READY) {
-                // Un READY limpio deja margen para futuros stalls.
                 if (reloads > 0) reloads--;
             }
         }

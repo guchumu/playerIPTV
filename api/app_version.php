@@ -10,7 +10,7 @@ header('Cache-Control: no-store');
 header('Access-Control-Allow-Origin: *');
 
 echo json_encode(array(
-    'requiredPlayerBuild' => 4,
+    'requiredPlayerBuild' => 5;
     'tvApk' => 'downloads/tv.apk',
     'androidApk' => 'downloads/android.apk',
     'downloadsPage' => 'downloads/',

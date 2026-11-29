@@ -126,11 +126,12 @@ const IGNORE_ASSIGN_KEY = "streambox_ignore_assign";
 const VACIAR_TS_KEY = "streambox_vaciar_ts";
 const TV_HEADER_COL = -1;
 const DEFAULT_BUFFER_SECONDS = 10;
-const PREBUFFER_TARGET_MIN = 8;
-const PREBUFFER_TARGET_MAX = 12;
-const PREBUFFER_MAX_WAIT_MS = 12000;
-const STALL_REFILL_WAIT_MS = 8000;
-const STALL_EMPTY_SECONDS = 1;
+/** Arranque: no esperar el colchón (rompe vivos cortos). Solo un empujón mínimo. */
+const PREBUFFER_TARGET_MIN = 0;
+const PREBUFFER_TARGET_MAX = 2;
+const PREBUFFER_MAX_WAIT_MS = 2500;
+const STALL_REFILL_WAIT_MS = 6000;
+const STALL_EMPTY_SECONDS = 0.6;
 const HLS_MAX_BUFFER_LENGTH = 45;
 const HLS_MAX_MAX_BUFFER_LENGTH = 60;
 const HLS_LIVE_SYNC_COUNT = 3;
@@ -5256,21 +5257,21 @@ let positionLogged = false;
 let hlsTargetDuration = 6;
 
 function getPrebufferTarget() {
+  // El ajuste "buffer" del usuario alimenta maxBufferLength de hls/mpegts,
+  // no un bloqueo de play() al abrir el canal (eso dejaba la imagen en negro).
   const user = getBufferSeconds();
   if (user <= 0) return 0;
-  return Math.min(PREBUFFER_TARGET_MAX, Math.max(PREBUFFER_TARGET_MIN, user));
+  return Math.min(PREBUFFER_TARGET_MAX, Math.max(PREBUFFER_TARGET_MIN, Math.min(user, PREBUFFER_TARGET_MAX)));
 }
 
 function getPrerollNeedSeconds() {
-  const target = getPrebufferTarget();
-  if (target <= 0) return 0;
-  const seg = hlsTargetDuration > 0.5 ? hlsTargetDuration : 6;
-  return Math.max(1, Math.min(target, 2 * seg));
+  // Imagen enseguida: como máximo un par de segundos o nada.
+  return getPrebufferTarget();
 }
 
 function getStallRefillNeedSeconds() {
-  const target = getPrebufferTarget() || DEFAULT_BUFFER_SECONDS;
-  return Math.max(4, target * 0.5);
+  // Tras un corte, reanudar con poco; no pausar a llenar 4–6 s otra vez.
+  return 1.5;
 }
 
 function getBufferedSpan() {
@@ -5563,24 +5564,23 @@ function beginStallRefill() {
   try {
     if (hls && typeof hls.startLoad === "function") hls.startLoad();
   } catch (e) {}
-  holdStillPaused();
-  parkForRunway(need);
-  logPlayback("colchón", "corte: se pausa a rellenar hasta " + need.toFixed(1) + "s");
+  // Sin pausar ni aparcar atrás del vivo: eso era lo que dejaba la imagen parada
+  // tras la “precarga”. Solo empujar carga y saltar huecos.
+  jumpOverBufferGap();
+  ensureInsideBuffer();
+  logPlayback("colchón", "corte: recuperar sin pausar (objetivo " + need.toFixed(1) + "s)");
 
   const startedAt = Date.now();
-  const initial = getHoldRunway();
-  let best = initial;
   const deadline = startedAt + STALL_REFILL_WAIT_MS;
 
   const finish = (reason) => {
     if (!stallRefillActive) return;
     stallRefillActive = false;
     clearPrebuffer();
-    parkForRunway(need);
     restoreLiveBufferCap();
     showVideoSpinner(false);
-    logPlayback("colchón", getHoldRunway().toFixed(1) + "s de " + need + "s (" + reason + ")");
-    resumeHeldPlayback();
+    logPlayback("colchón", getHoldRunway().toFixed(1) + "s (" + reason + ")");
+    if (video && video.paused) resumeHeldPlayback();
   };
 
   const tick = () => {
@@ -5590,16 +5590,20 @@ function beginStallRefill() {
       return;
     }
 
-    holdStillPaused();
-    parkForRunway(need);
-    const ahead = getHoldRunway();
-    if (ahead > best) best = ahead;
-    if (ahead >= need) return finish("rellenado");
-    if (Date.now() > deadline) return finish("tope, se reanuda con lo que hay");
+    jumpOverBufferGap();
+    ensureInsideBuffer();
+    try {
+      if (hls && typeof hls.startLoad === "function") hls.startLoad(-1);
+    } catch (e) {}
+    if (video.paused) resumeHeldPlayback();
+
+    const ahead = Math.max(getBufferAhead(), getHlsForwardBuffer());
+    if (ahead >= need || (video.readyState >= 3 && !video.paused)) return finish("recuperado");
+    if (Date.now() > deadline) return finish("tope, se sigue");
 
     const restante = Math.max(0, deadline - Date.now()) / 1000;
-    showVideoSpinner(true, "Recuperando colchón " + ahead.toFixed(1) + "s de " + need.toFixed(0) + "s · " + restante.toFixed(0) + "s", true);
-    prebufferTimer = setTimeout(tick, 200);
+    showVideoSpinner(true, "Recuperando… " + ahead.toFixed(1) + "s · " + restante.toFixed(0) + "s", true);
+    prebufferTimer = setTimeout(tick, 250);
   };
 
   tick();
@@ -7480,7 +7484,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261128g");
+  url.searchParams.set("v", "20261129a");
   window.location.replace(url.toString());
 }
 
