@@ -359,6 +359,7 @@ function detectDevice() {
   else if (isTV) rememberDeviceKind("tv");
   else if (!isNativeApp()) rememberDeviceKind("mobile");
   if (!isTV) document.body.classList.remove("tv-channels-open");
+  applyTvViewport();
   applyTvChrome();
   applyAppVersion();
   applySettingsButton();
@@ -400,7 +401,9 @@ async function refreshNativeTvFlag() {
   } catch (e) {}
 }
 
-const APK_UPDATE_SNOOZE_KEY = "streambox_apk_update_snooze";
+/* Clave nueva: un “Más tarde” viejo no debe ocultar la actualización 3 días. */
+const APK_UPDATE_SNOOZE_KEY = "streambox_apk_update_snooze_v6";
+const APK_SNOOZE_MS = 12 * 60 * 60 * 1000; /* 12 h, no 3 días */
 let apkUpdateUrl = "";
 let apkUpdateBusy = false;
 let apkUpdateFocus = 0;
@@ -429,9 +432,10 @@ function hideApkUpdateBanner() {
 
 function snoozeApkUpdate() {
   try {
-    localStorage.setItem(APK_UPDATE_SNOOZE_KEY, String(Date.now() + 3 * 24 * 60 * 60 * 1000));
+    localStorage.setItem(APK_UPDATE_SNOOZE_KEY, String(Date.now() + APK_SNOOZE_MS));
   } catch (e) {}
   hideApkUpdateBanner();
+  showToast("Actualización pospuesta. No se descarga sola.");
 }
 
 function apkUpdateActions() {
@@ -653,10 +657,6 @@ async function checkNativeApkUpdate() {
     }
     return;
   }
-  try {
-    const snooze = parseInt(localStorage.getItem(APK_UPDATE_SNOOZE_KEY) || "0", 10) || 0;
-    if (snooze > Date.now()) return;
-  } catch (e) {}
   let data = null;
   try {
     const res = await fetch("api/app_version.php?_=" + Date.now(), { cache: "no-store" });
@@ -669,6 +669,12 @@ async function checkNativeApkUpdate() {
     hideApkUpdateBanner();
     return;
   }
+  try {
+    // Limpiar el snooze antiguo (3 días / otra clave) para que vuelva a salir.
+    localStorage.removeItem("streambox_apk_update_snooze");
+    const snooze = parseInt(localStorage.getItem(APK_UPDATE_SNOOZE_KEY) || "0", 10) || 0;
+    if (snooze > Date.now()) return;
+  } catch (e) {}
   const banner = document.getElementById("apkUpdateBanner");
   const link = document.getElementById("apkUpdateLink");
   if (!banner) return;
@@ -723,6 +729,18 @@ function isTvChrome() {
 // HLS nativo del <video>, con las URLs Xtream .ts pasadas a .m3u8.
 function prefersNativeHls() {
   return document.body.classList.contains("is-ios");
+}
+
+function applyTvViewport() {
+  try {
+    const vp = document.getElementById("streamboxViewport") || document.querySelector('meta[name="viewport"]');
+    if (!vp) return;
+    const tv = isTvLayout() || document.documentElement.classList.contains("is-native-tv");
+    const want = tv
+      ? "width=1280, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+      : "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
+    if (vp.getAttribute("content") !== want) vp.setAttribute("content", want);
+  } catch (e) {}
 }
 
 function applyTvChrome() {
@@ -7602,7 +7620,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261129c");
+  url.searchParams.set("v", "20261129d");
   window.location.replace(url.toString());
 }
 

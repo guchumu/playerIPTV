@@ -56,8 +56,13 @@ html.splash-done #splashScreen {
 .splash-inner { text-align: center; max-width: 90%; }
 .splash-logo {
   display: block;
-  width: 128px;
-  height: 128px;
+  /* vmin: en tele se ve grande aunque el WebView mienta el ancho CSS. */
+  width: 22vmin;
+  height: 22vmin;
+  max-width: 220px;
+  max-height: 220px;
+  min-width: 128px;
+  min-height: 128px;
   object-fit: contain;
   margin: 0 auto 1.2rem;
   opacity: 1;
@@ -65,7 +70,7 @@ html.splash-done #splashScreen {
   animation: splash-logo 1.4s ease-out;
 }
 .splash-title {
-  font-size: 2.15rem;
+  font-size: 5.5vmin;
   font-weight: 700;
   letter-spacing: 0.04em;
   opacity: 1;
@@ -74,21 +79,21 @@ html.splash-done #splashScreen {
 .splash-tagline {
   margin-top: 0.7rem;
   color: #94a3b8;
-  font-size: 1.08rem;
+  font-size: 2.6vmin;
   opacity: 1;
   animation: splash-in 0.9s ease-out 0.7s;
 }
 .splash-version {
   margin-top: 0.55rem;
   color: #94a3b8;
-  font-size: 0.9rem;
+  font-size: 2.2vmin;
   letter-spacing: 0.06em;
   opacity: 1;
   animation: splash-in 0.9s ease-out 0.95s;
 }
 .splash-hint {
   margin-top: 2.4rem;
-  font-size: 0.8rem;
+  font-size: 2.2vmin;
   color: #64748b;
   opacity: 1;
   animation: splash-hint 1.8s ease-in-out 1.6s infinite;
@@ -96,32 +101,46 @@ html.splash-done #splashScreen {
 .splash-hint-tv { display: none; }
 body.is-tv .splash-logo,
 html.is-native-tv .splash-logo,
-html.login-landscape .splash-logo { width: 176px; height: 176px; }
+html.login-landscape .splash-logo {
+  width: 28vmin;
+  height: 28vmin;
+  max-width: 260px;
+  max-height: 260px;
+  min-width: 176px;
+  min-height: 176px;
+}
 body.is-tv .splash-title,
 html.is-native-tv .splash-title,
-html.login-landscape .splash-title { font-size: 2.9rem; }
+html.login-landscape .splash-title { font-size: 6.2vmin; }
 body.is-tv .splash-tagline,
 html.is-native-tv .splash-tagline,
-html.login-landscape .splash-tagline { font-size: 1.35rem; }
+html.login-landscape .splash-tagline { font-size: 3vmin; }
 body.is-tv .splash-version,
 html.is-native-tv .splash-version,
-html.login-landscape .splash-version { font-size: 1.05rem; }
+html.login-landscape .splash-version { font-size: 2.4vmin; }
 body.is-tv .splash-hint,
 html.is-native-tv .splash-hint,
-html.login-landscape .splash-hint { font-size: 1.1rem; }
+html.login-landscape .splash-hint { font-size: 2.5vmin; }
 body.is-tv .splash-hint-touch,
 html.is-native-tv .splash-hint-touch,
 html.login-landscape .splash-hint-touch { display: none; }
 body.is-tv .splash-hint-tv,
 html.is-native-tv .splash-hint-tv,
 html.login-landscape .splash-hint-tv { display: inline; }
-/* Antes de saber si es tele: landscape (WebView TV suele medir &lt;900 CSS px). */
-@media (orientation: landscape) and (min-width: 600px) {
-  .splash-logo { width: 176px; height: 176px; }
-  .splash-title { font-size: 2.9rem; }
-  .splash-tagline { font-size: 1.35rem; }
-  .splash-version { font-size: 1.05rem; }
-  .splash-hint { font-size: 1.1rem; }
+/* Landscape: splash de TV aunque aún no haya clase is-tv. */
+@media (orientation: landscape) {
+  .splash-logo {
+    width: 26vmin;
+    height: 26vmin;
+    max-width: 240px;
+    max-height: 240px;
+    min-width: 160px;
+    min-height: 160px;
+  }
+  .splash-title { font-size: 6vmin; }
+  .splash-tagline { font-size: 2.8vmin; }
+  .splash-version { font-size: 2.3vmin; }
+  .splash-hint { font-size: 2.4vmin; }
   .splash-hint-touch { display: none; }
   .splash-hint-tv { display: inline; }
 }
