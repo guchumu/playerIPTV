@@ -534,7 +534,8 @@ function bindApkInstallListener(plugin) {
   });
 }
 
-function withTimeout(promise, ms) {
+/** Rechaza al fallar o al agotar tiempo (no confundir con withTimeout de caché). */
+function withTimeoutReject(promise, ms) {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("Tiempo agotado")), ms);
     Promise.resolve(promise).then(
@@ -569,8 +570,7 @@ function apkFileUrl() {
  * Descarga e instala el APK.
  * 1) Plugin nativo installApk (barra de %).
  * 2) openExternal → DownloadManager / instalador.
- * 3) Navegar al .apk en el WebView (dispara la descarga del sistema).
- * Nunca usa intent:// (en TV sale “página no disponible”).
+ * 3) <a download> / iframe (sin intent://: en TV sale “página no disponible”).
  */
 async function startApkInstall() {
   if (apkUpdateBusy) apkUpdateBusy = false;
@@ -578,43 +578,68 @@ async function startApkInstall() {
   const apkUrl = apkFileUrl();
   apkUpdateUrl = apkUrl;
   setApkUpdateProgress(0);
-  setApkUpdateStatus("Descargando APK…");
+  setApkUpdateStatus("Descargando APK… 0%");
   const plugin = streamBoxPlugin();
   bindApkInstallListener(plugin);
 
   if (plugin && typeof plugin.installApk === "function") {
     try {
-      await withTimeout(plugin.installApk({ url: apkUrl }), 300000);
+      await withTimeoutReject(plugin.installApk({ url: apkUrl }), 300000);
       setApkUpdateProgress(100);
       setApkUpdateStatus("Instalador abierto. Confirma con OK.");
       apkUpdateBusy = false;
       return;
     } catch (e) {
-      setApkUpdateStatus("Reintentando descarga…");
+      const msg = String((e && (e.message || e.error || e)) || "");
+      setApkUpdateStatus("Fallo nativo" + (msg ? ": " + msg : "") + ". Probando otra vía…");
     }
   }
 
   if (plugin && typeof plugin.openExternal === "function") {
     try {
-      await withTimeout(plugin.openExternal({ url: apkUrl }), 10000);
+      const res = await withTimeoutReject(plugin.openExternal({ url: apkUrl }), 15000);
       setApkUpdateProgress(null);
-      setApkUpdateStatus("Descarga en curso. Cuando acabe, ábrela e instala.");
+      if (res && res.downloadManager) {
+        setApkUpdateStatus("Descarga en curso (barra de notificaciones). Luego ábrela e instala.");
+      } else {
+        setApkUpdateStatus("Descarga pedida al sistema. Si no empieza, pulsa otra vez.");
+      }
       apkUpdateBusy = false;
+      focusApkUpdateAction(0);
       return;
     } catch (e) {}
   }
 
-  // WebView: ir directo al .apk (Content-Type package-archive → descarga).
+  // Respaldo WebView: enlace con download (mejor que location.href al .apk).
   setApkUpdateProgress(null);
-  setApkUpdateStatus("Iniciando descarga del APK… Espera y confirma la instalación.");
-  window.setTimeout(() => {
-    try {
-      window.location.href = apkUrl;
-    } catch (e) {
-      setApkUpdateStatus("No se pudo descargar. Prueba desde el móvil: acortador.vip/player/downloads/tv.apk");
-      apkUpdateBusy = false;
-    }
-  }, 500);
+  setApkUpdateStatus("Iniciando descarga… Si no empieza, anota: " + apkUrl.replace(/^https?:\/\//, ""));
+  try {
+    const a = document.createElement("a");
+    a.href = apkUrl;
+    a.setAttribute("download", apkUrl.indexOf("android.apk") >= 0 ? "streambox-android.apk" : "streambox-tv.apk");
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try {
+        a.remove();
+      } catch (e2) {}
+    }, 2000);
+  } catch (e) {}
+  try {
+    const iframe = document.createElement("iframe");
+    iframe.style.display = "none";
+    iframe.src = apkUrl;
+    document.body.appendChild(iframe);
+    setTimeout(() => {
+      try {
+        iframe.remove();
+      } catch (e3) {}
+    }, 8000);
+  } catch (e) {}
+  apkUpdateBusy = false;
+  focusApkUpdateAction(0);
 }
 
 function bindApkUpdateUi() {
@@ -704,7 +729,7 @@ async function checkNativeApkUpdate() {
   bindApkUpdateUi();
   banner.hidden = false;
   setApkUpdateProgress(null);
-  setApkUpdateStatus("Pulsa Abrir descarga: bajará el APK e iniciará la instalación.");
+  setApkUpdateStatus("Pulsa Descargar e instalar. Verás el % y luego el instalador.");
   focusApkUpdateAction(0);
 }
 
@@ -779,6 +804,20 @@ function forceTvShell() {
     document.documentElement.style.setProperty("--channel-cols", "4");
     localStorage.setItem("streambox_device_kind", "tv");
     localStorage.setItem("streambox_channel_view", "grid");
+  } catch (e) {}
+  try {
+    if (!document.getElementById("tvShellCritical")) {
+      const st = document.createElement("style");
+      st.id = "tvShellCritical";
+      st.textContent =
+        "html.is-native-tv .main-container,body.is-tv .main-container{display:grid!important;flex-direction:unset!important;grid-template-columns:minmax(168px,16%) 1fr!important;height:calc(100dvh - 40px)!important;overflow:hidden!important}" +
+        "html.is-native-tv body:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column{display:none!important}" +
+        "html.is-native-tv .categories-column,body.is-tv .categories-column{grid-column:1!important;width:auto!important;order:unset!important}" +
+        "html.is-native-tv .channels-column,body.is-tv .channels-column{grid-column:2!important;width:auto!important;order:unset!important}" +
+        "html.is-native-tv .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}" +
+        "body.channels-as-grid .channel-item{min-height:168px!important;height:168px!important;max-height:168px!important;flex-direction:column!important}";
+      document.head.appendChild(st);
+    }
   } catch (e) {}
   return true;
 }
@@ -7668,7 +7707,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261130b");
+  url.searchParams.set("v", "20261130c");
   window.location.replace(url.toString());
 }
 

@@ -57,6 +57,20 @@
               localStorage.setItem("streambox_device_kind", "tv");
               localStorage.setItem("streambox_channel_view", "grid");
             } catch (e2) {}
+            // CSS crítico inline: evita layout móvil apilado si style.css tarda o está en caché.
+            if (!document.getElementById("tvShellCritical")) {
+              var st = document.createElement("style");
+              st.id = "tvShellCritical";
+              st.textContent =
+                "html.is-native-tv .main-container,body.is-tv .main-container{display:grid!important;flex-direction:unset!important;grid-template-columns:minmax(168px,16%) 1fr!important;height:calc(100dvh - 40px)!important;overflow:hidden!important}" +
+                "html.is-native-tv body:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column{display:none!important}" +
+                "html.is-native-tv .categories-column,body.is-tv .categories-column{grid-column:1!important;width:auto!important;order:unset!important;display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important}" +
+                "html.is-native-tv .channels-column,body.is-tv .channels-column{grid-column:2!important;width:auto!important;order:unset!important;display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important}" +
+                "html.is-native-tv .categories-list,body.is-tv .categories-list{display:block!important;overflow-x:hidden!important;overflow-y:auto!important}" +
+                "html.is-native-tv .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}" +
+                "html.is-native-tv .channel-item,body.is-tv.channels-as-grid .channel-item,body.channels-as-grid .channel-item{min-height:168px!important;height:168px!important;max-height:168px!important;flex-direction:column!important}";
+              document.head.appendChild(st);
+            }
             function markTvBody() {
               if (!document.body) return;
               document.body.classList.add("is-tv", "channels-as-grid", "tv-channels-open");
@@ -104,7 +118,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261130b" />
+      <link rel="stylesheet" href="style.css?v=20261130c" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -487,6 +501,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261130b"></script>
+    <script src="core.js?v=20261130c"></script>
 </body>
 </html>

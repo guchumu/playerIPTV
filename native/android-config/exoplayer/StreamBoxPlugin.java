@@ -313,20 +313,10 @@ public class StreamBoxPlugin extends Plugin {
             return;
         }
         final String u = url.trim();
-        try {
-            Uri uri = Uri.parse(u);
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            if (u.toLowerCase().contains(".apk")) {
-                i.setDataAndType(uri, "application/vnd.android.package-archive");
-            } else {
-                i.setData(uri);
-            }
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            i.addCategory(Intent.CATEGORY_BROWSABLE);
-            act.startActivity(i);
-            call.resolve();
-        } catch (Throwable t) {
-            // Respaldo: DownloadManager (sin navegador).
+        final boolean isApk = u.toLowerCase().contains(".apk");
+        // En TV ACTION_VIEW(http…apk) abre el navegador → “página no disponible”.
+        // Para APK: DownloadManager primero.
+        if (isApk) {
             try {
                 android.app.DownloadManager dm =
                     (android.app.DownloadManager) ctx.getSystemService(Context.DOWNLOAD_SERVICE);
@@ -337,20 +327,37 @@ public class StreamBoxPlugin extends Plugin {
                 req.setNotificationVisibility(
                     android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 );
+                req.setAllowedOverMetered(true);
+                req.setAllowedOverRoaming(true);
                 req.setTitle("StreamBox IPTV");
                 req.setDescription("Descargando actualización");
                 req.setDestinationInExternalFilesDir(
                     ctx, android.os.Environment.DIRECTORY_DOWNLOADS, "streambox-update.apk"
                 );
-                dm.enqueue(req);
+                long id = dm.enqueue(req);
                 JSObject ok = new JSObject();
                 ok.put("ok", true);
                 ok.put("downloadManager", true);
+                ok.put("id", id);
                 call.resolve(ok);
-            } catch (Throwable t2) {
-                String msg = t.getMessage() != null ? t.getMessage() : "No se pudo abrir";
-                call.reject(msg);
+                return;
+            } catch (Throwable ignored) {}
+        }
+        try {
+            Uri uri = Uri.parse(u);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            if (isApk) {
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+            } else {
+                i.setData(uri);
             }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.addCategory(Intent.CATEGORY_BROWSABLE);
+            act.startActivity(i);
+            call.resolve();
+        } catch (Throwable t) {
+            String msg = t.getMessage() != null ? t.getMessage() : "No se pudo abrir";
+            call.reject(msg);
         }
     }
 

@@ -12,7 +12,7 @@
  * seguiría viendo código viejo sin entender por qué. Aquí la caché es solo una
  * red de seguridad para cuando la red falla.
  */
-const VERSION = "streambox-20261130b";
+const VERSION = "streambox-20261130c";
 
 // Nunca se toca: los .php son el relé de vídeo, los proxies y las APIs de
 // estado. Guardar o reutilizar cualquiera de esas respuestas rompería la
@@ -21,6 +21,8 @@ function esGestionable(peticion, url) {
   if (peticion.method !== "GET") return false;
   if (url.origin !== self.location.origin) return false;
   if (url.pathname.endsWith(".php")) return false;
+  // Los APK deben ir al DownloadManager / WebView sin el SW (45MB+).
+  if (/\.apk$/i.test(url.pathname)) return false;
   return true;
 }
 
