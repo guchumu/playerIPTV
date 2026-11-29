@@ -38,23 +38,30 @@
           var kind = "";
           try { kind = localStorage.getItem("streambox_device_kind") || ""; } catch (e) {}
           var n = window.StreamBoxNative;
-          // El WebView de TV a menudo mide ≤768 CSS px: splash grande en landscape
-          // sin marcar el móvil como televisor.
+          // El WebView de TV a menudo mide ≤768 CSS px: sin is-tv, categorías/canales
+          // salen apilados al 100% (layout móvil). Marcar tele lo antes posible.
           var landscape = w >= h && w >= 600;
+          var flavor = n && n.flavor ? String(n.flavor) : "";
           var forceTv =
-            (n && (n.isTv === true || n.flavor === "tv")) ||
+            flavor === "tv" ||
+            (n && n.isTv === true) ||
+            (n && (n.hasExo || n.exo || n.hasVlc) && flavor !== "mobile") ||
             kind === "tv" ||
             /StreamBoxTV|Leanback/i.test(ua) ||
-            (/Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD)/i.test(ua)) ||
+            (/Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD|Android TV)/i.test(ua)) ||
             /AFT|AmazonWebAppPlatform/i.test(ua);
           if (landscape) document.documentElement.classList.add("login-landscape");
           if (forceTv) {
             document.documentElement.classList.add("is-native-tv", "login-landscape");
-            try { localStorage.setItem("streambox_device_kind", "tv"); } catch (e2) {}
+            try {
+              localStorage.setItem("streambox_device_kind", "tv");
+              localStorage.setItem("streambox_channel_view", "grid");
+            } catch (e2) {}
             function markTvBody() {
               if (!document.body) return;
               document.body.classList.add("is-tv", "channels-as-grid", "tv-channels-open");
-              document.body.classList.remove("is-mobile");
+              document.body.classList.remove("is-mobile", "use-settings-menu");
+              try { document.documentElement.style.setProperty("--channel-cols", "4"); } catch (e3) {}
             }
             markTvBody();
             document.addEventListener("DOMContentLoaded", markTvBody);
@@ -97,7 +104,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261130a" />
+      <link rel="stylesheet" href="style.css?v=20261130b" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -480,6 +487,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261130a"></script>
+    <script src="core.js?v=20261130b"></script>
 </body>
 </html>
