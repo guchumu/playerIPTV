@@ -441,7 +441,6 @@ function snoozeApkUpdate() {
 function apkUpdateActions() {
   return [
     document.getElementById("apkUpdateInstallBtn"),
-    document.getElementById("apkUpdateDownloadBtn"),
     document.getElementById("apkUpdateLaterBtn"),
   ].filter((el) => el && !el.hidden && !el.disabled);
 }
@@ -513,82 +512,109 @@ function bindApkInstallListener(plugin) {
       setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
       apkUpdateBusy = false;
     } else if (ev.status === "error") {
-      setApkUpdateStatus(ev.error || "Error al instalar. Prueba Descargar.");
+      setApkUpdateStatus(ev.error || "Error al instalar. Pulsa Descargar e instalar otra vez.");
       setApkUpdateProgress(null);
       apkUpdateBusy = false;
-      focusApkUpdateAction(1);
+      focusApkUpdateAction(0);
     }
   });
 }
 
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("Tiempo agotado")), ms);
+    Promise.resolve(promise).then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      }
+    );
+  });
+}
+
+/** Descarga el APK por el camino que funcione en esta tele. */
+async function openApkDownload(url) {
+  const target = url || apkUpdateUrl;
+  if (!target) return false;
+  setApkUpdateStatus("Iniciando descarga…");
+  setApkUpdateProgress(null);
+  const plugin = streamBoxPlugin();
+  try {
+    if (plugin && typeof plugin.openExternal === "function") {
+      await withTimeout(plugin.openExternal({ url: target }), 8000);
+      setApkUpdateStatus("Descarga abierta. Instálala y vuelve a StreamBox.");
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const cap = window.Capacitor;
+    const Browser = cap && cap.Plugins && cap.Plugins.Browser;
+    if (Browser && typeof Browser.open === "function") {
+      await withTimeout(Browser.open({ url: target }), 8000);
+      setApkUpdateStatus("Descarga abierta. Instálala y vuelve a StreamBox.");
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const cap = window.Capacitor;
+    const App = cap && cap.Plugins && cap.Plugins.App;
+    if (App && typeof App.openUrl === "function") {
+      await withTimeout(App.openUrl({ url: target }), 8000);
+      setApkUpdateStatus("Descarga abierta. Instálala y vuelve a StreamBox.");
+      return true;
+    }
+  } catch (e) {}
+  // Último recurso: el WebView de Android suele descargar el .apk al navegar.
+  setApkUpdateStatus("Descargando APK… (puedes volver con Atrás al acabar)");
+  window.setTimeout(() => {
+    try {
+      window.location.href = target;
+    } catch (e) {
+      setApkUpdateStatus("No se pudo abrir la descarga.");
+    }
+  }, 400);
+  return true;
+}
+
 async function startApkInstall(url) {
   const target = url || apkUpdateUrl;
-  if (!target || apkUpdateBusy) return;
+  if (!target) return;
+  if (apkUpdateBusy) {
+    // Si se quedó colgado un intento anterior, permitir reintentar.
+    apkUpdateBusy = false;
+  }
   apkUpdateBusy = true;
   setApkUpdateProgress(0);
-  setApkUpdateStatus("Descargando la app… 0%");
+  setApkUpdateStatus("Descargando la app…");
   const plugin = streamBoxPlugin();
   bindApkInstallListener(plugin);
   if (plugin && typeof plugin.installApk === "function") {
     try {
-      await plugin.installApk({ url: target });
+      await withTimeout(plugin.installApk({ url: target }), 180000);
       setApkUpdateProgress(100);
       setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
       apkUpdateBusy = false;
       return;
     } catch (e) {
-      setApkUpdateStatus("No se pudo instalar sola. Usa Descargar.");
+      setApkUpdateStatus("Instalación nativa falló. Probando descarga…");
       setApkUpdateProgress(null);
-      apkUpdateBusy = false;
-      focusApkUpdateAction(1);
-      return;
     }
   }
-  // APK sin installApk: abrir descarga externa.
-  await openApkDownload(target);
-}
-
-async function openApkDownload(url) {
-  const target = url || apkUpdateUrl;
-  if (!target) return;
-  setApkUpdateStatus("Abriendo descarga…");
-  setApkUpdateProgress(null);
-  const plugin = streamBoxPlugin();
   try {
-    if (plugin && typeof plugin.openExternal === "function") {
-      await plugin.openExternal({ url: target });
-      setApkUpdateStatus("Descarga abierta en el sistema. Instálala y vuelve aquí.");
-      apkUpdateBusy = false;
-      return;
-    }
-  } catch (e) {}
-  try {
-    const link = document.getElementById("apkUpdateLink");
-    if (link) {
-      link.href = target;
-      link.hidden = false;
-    }
-    // No navegar la WebView entera: abrir en ventana / ancla.
-    const a = document.createElement("a");
-    a.href = target;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.download = "";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setApkUpdateStatus("Si no empieza, usa el mando en Descargar otra vez.");
-  } catch (e) {
-    setApkUpdateStatus("No se pudo abrir la descarga.");
+    await openApkDownload(target);
+  } finally {
+    apkUpdateBusy = false;
+    focusApkUpdateAction(0);
   }
-  apkUpdateBusy = false;
 }
 
 function bindApkUpdateUi() {
   const install = document.getElementById("apkUpdateInstallBtn");
-  const download = document.getElementById("apkUpdateDownloadBtn");
   const later = document.getElementById("apkUpdateLaterBtn");
-  const link = document.getElementById("apkUpdateLink");
   if (install && !install._bound) {
     install._bound = true;
     install.addEventListener("click", (e) => {
@@ -596,18 +622,10 @@ function bindApkUpdateUi() {
       startApkInstall(apkUpdateUrl);
     });
   }
-  if (download && !download._bound) {
-    download._bound = true;
-    download.addEventListener("click", (e) => {
-      e.preventDefault();
-      openApkDownload(apkUpdateUrl);
-    });
-  }
   if (later && !later._bound) {
     later._bound = true;
     later.addEventListener("click", snoozeApkUpdate);
   }
-  if (link && apkUpdateUrl) link.href = apkUpdateUrl;
 }
 
 function handleApkUpdateKeys(e) {
@@ -676,7 +694,6 @@ async function checkNativeApkUpdate() {
     if (snooze > Date.now()) return;
   } catch (e) {}
   const banner = document.getElementById("apkUpdateBanner");
-  const link = document.getElementById("apkUpdateLink");
   if (!banner) return;
   const flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
   const apk = flavor === "tv" || isTvLayout() || isTvChrome()
@@ -687,14 +704,10 @@ async function checkNativeApkUpdate() {
   } catch (e) {
     apkUpdateUrl = apk;
   }
-  if (link) {
-    link.href = apkUpdateUrl;
-    link.setAttribute("download", flavor === "tv" ? "streambox-tv.apk" : "streambox-android.apk");
-  }
   bindApkUpdateUi();
   banner.hidden = false;
   setApkUpdateProgress(null);
-  setApkUpdateStatus("Elige Instalar ahora o Descargar.");
+  setApkUpdateStatus("Pulsa Descargar e instalar.");
   focusApkUpdateAction(0);
 }
 
@@ -5098,16 +5111,15 @@ function userChoseChannelView() {
 }
 
 function preferredChannelView() {
+  // En tele siempre cuadrícula: el modo lista (líneas al 100%) no sirve con mando.
+  if (isTvLayout() || document.documentElement.classList.contains("is-native-tv")) {
+    return "grid";
+  }
   try {
     const saved = localStorage.getItem(VIEW_KEY);
-    if (saved === "grid" || saved === "list") {
-      // En TV el default es cuadrícula. Un "list" guardado al iniciar antes de
-      // detectar leanback no cuenta como elección del usuario.
-      if (isTvLayout() && saved === "list" && !userChoseChannelView()) return "grid";
-      return saved;
-    }
+    if (saved === "grid" || saved === "list") return saved;
   } catch (e) {}
-  return isTvLayout() ? "grid" : "list";
+  return "list";
 }
 
 function applyChannelView(mode, opts) {
@@ -5137,7 +5149,11 @@ function applyChannelView(mode, opts) {
 function syncChannelViewForDevice() {
   const want = preferredChannelView();
   const nowGrid = isChannelGrid();
-  if ((want === "grid") === nowGrid) return;
+  if ((want === "grid") === nowGrid) {
+    // Aun así asegurar clase en tele (por si quedó en lista).
+    if (want === "grid") document.body.classList.add("channels-as-grid");
+    return;
+  }
   applyChannelView(want, {
     skipPaint: !sourceChannelList || !sourceChannelList.length,
   });
@@ -7620,7 +7636,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261129d");
+  url.searchParams.set("v", "20261129e");
   window.location.replace(url.toString());
 }
 

@@ -896,8 +896,6 @@ html.is-native-tv .dns-actions button { min-height: 52px; font-size: 1.05rem; }
   overflow: hidden;
   text-overflow: ellipsis;
   transition: background 0.15s, border-color 0.15s;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 2.6rem;
 }
 .category-btn:hover { border-color: rgba(99, 102, 241, 0.35); }
 .category-btn.active {
@@ -2072,20 +2070,25 @@ body.is-tv #zapNumber { font-size: 4.2rem; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/********** PC / DESKTOP ANCHO **********/
+/********** PC / DESKTOP ANCHO (nunca tele) **********/
 @media (min-width: 1440px) {
-  .main-container { grid-template-columns: minmax(140px, 11%) minmax(480px, 1.4fr) minmax(340px, 0.95fr); }
-  .category-btn { font-size: 0.85rem; }
-  .channel-name { font-size: 0.98rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .main-container {
+    grid-template-columns: minmax(140px, 11%) minmax(480px, 1.4fr) minmax(340px, 0.95fr);
+  }
+  html:not(.is-native-tv) body:not(.is-tv) .category-btn { font-size: 0.85rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .channel-name { font-size: 0.98rem; }
 }
 
-/********** TABLET 769–1200 **********/
+/********** TABLET 769–1200 (nunca tele) **********/
 @media (min-width: 769px) and (max-width: 1200px) {
-  .main-container { grid-template-columns: minmax(120px, 14%) minmax(320px, 1.3fr) minmax(240px, 0.9fr); }
-  .header-right span { font-size: 0.75rem; }
-  .category-btn { padding: 7px 8px; font-size: 0.78rem; }
-  .channel-item { padding: 6px 8px; }
-  .channel-logo, .channel-logo-fallback { width: 36px; height: 36px; }
+  html:not(.is-native-tv) body:not(.is-tv) .main-container {
+    grid-template-columns: minmax(120px, 14%) minmax(320px, 1.3fr) minmax(240px, 0.9fr);
+  }
+  html:not(.is-native-tv) body:not(.is-tv) .header-right span { font-size: 0.75rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .category-btn { padding: 7px 8px; font-size: 0.78rem; }
+  html:not(.is-native-tv) body:not(.is-tv) .channel-item { padding: 6px 8px; }
+  html:not(.is-native-tv) body:not(.is-tv) .channel-logo,
+  html:not(.is-native-tv) body:not(.is-tv) .channel-logo-fallback { width: 36px; height: 36px; }
 }
 
 /********** FIRE STICK / ANDROID TV (10-foot) **********/
@@ -2646,17 +2649,21 @@ body.is-tv .tv-fav-empty {
   html:not(.is-native-tv) body:not(.is-tv) .header-right span { display: none; }
 }
 
-/* Tele con WebView “estrecho”: categorías | cuadrícula, nunca apilar. */
+/* Tele: categorías | cuadrícula, nunca apilar ni layout tablet de 3 columnas. */
+html.is-native-tv body #mainScreen .main-container,
 body.is-tv #mainScreen .main-container,
 html.is-native-tv #mainScreen .main-container {
   display: grid !important;
   flex-direction: unset !important;
   grid-template-columns: minmax(168px, 16%) 1fr !important;
 }
+html.is-native-tv body:not(.player-theater) .player-column,
 body.is-tv:not(.player-theater) .player-column,
 html.is-native-tv body:not(.player-theater) .player-column {
   display: none !important;
 }
+html.is-native-tv body .categories-column,
+html.is-native-tv body .channels-column,
 body.is-tv .categories-column,
 body.is-tv .channels-column,
 html.is-native-tv .categories-column,
@@ -2666,6 +2673,7 @@ html.is-native-tv .channels-column {
   flex: unset !important;
   max-height: none !important;
 }
+html.is-native-tv body .categories-list,
 body.is-tv .categories-list,
 html.is-native-tv .categories-list {
   display: block !important;
@@ -2674,8 +2682,10 @@ html.is-native-tv .categories-list {
   overflow-y: auto !important;
   white-space: normal !important;
 }
+html.is-native-tv body .channels-grid,
 body.is-tv.channels-as-grid .channels-grid,
-html.is-native-tv body.channels-as-grid .channels-grid {
+html.is-native-tv body.channels-as-grid .channels-grid,
+html.is-native-tv .channels-grid {
   grid-template-columns: repeat(var(--channel-cols, 4), minmax(0, 1fr)) !important;
   gap: 10px !important;
 }
