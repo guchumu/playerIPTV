@@ -395,7 +395,8 @@ async function refreshNativeTvFlag() {
     try {
       showDeviceId();
     } catch (e2) {}
-    checkNativeApkUpdate();
+    // Nunca tapar el splash con el aviso de APK (pantalla azul sin logo).
+    if (!isSplashActive()) checkNativeApkUpdate();
   } catch (e) {}
 }
 
@@ -633,6 +634,23 @@ function handleApkUpdateKeys(e) {
 async function checkNativeApkUpdate() {
   if (!isNativeApp()) {
     hideApkUpdateBanner();
+    return;
+  }
+  // El overlay de actualización tiene z-index por encima del splash: si sale
+  // antes, en TV solo se ve el fondo oscuro (sin logo). Esperar al logo.
+  if (isSplashActive()) {
+    if (!checkNativeApkUpdate._deferred) {
+      checkNativeApkUpdate._deferred = true;
+      const wait = () => {
+        if (isSplashActive()) {
+          setTimeout(wait, 400);
+          return;
+        }
+        checkNativeApkUpdate._deferred = false;
+        checkNativeApkUpdate();
+      };
+      setTimeout(wait, 400);
+    }
     return;
   }
   try {
@@ -2664,6 +2682,9 @@ function dismissSplash(instant) {
       showDeviceId();
     } catch (e) {}
     if (isLoginScreenActive() && !remoteLoginBusy && !liveSession) initTvLoginFocus();
+    try {
+      checkNativeApkUpdate();
+    } catch (e2) {}
   };
   if (html.classList.contains("splash-done")) return;
   if (!html.classList.contains("needs-splash")) {
@@ -3556,9 +3577,6 @@ window.addEventListener("DOMContentLoaded", () => {
   // Siempre escuchar el QR; el auto-login no debe dejar la TV sin poll.
   startRemotePolling();
   startVaciarWatch();
-  setTimeout(() => {
-    checkNativeApkUpdate();
-  }, 1800);
 
   loadSession().then(async (saved) => {
     await migrateSavedListsFromSession();
@@ -7584,7 +7602,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261129b");
+  url.searchParams.set("v", "20261129c");
   window.location.replace(url.toString());
 }
 
