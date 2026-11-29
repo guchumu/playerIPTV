@@ -869,6 +869,8 @@ html.is-native-tv .dns-actions button { min-height: 52px; font-size: 1.05rem; }
   overflow: hidden;
   text-overflow: ellipsis;
   transition: background 0.15s, border-color 0.15s;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.6rem;
 }
 .category-btn:hover { border-color: rgba(99, 102, 241, 0.35); }
 .category-btn.active {
@@ -1929,6 +1931,22 @@ html.is-debug .debug-overlay.is-open {
   color: #93c5fd;
   font-weight: 650;
 }
+.apk-update-progress {
+  height: 14px;
+  margin: 0 0 1rem;
+  background: #1e293b;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.apk-update-progress[hidden] { display: none !important; }
+.apk-update-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
 .apk-update-actions {
   display: flex;
   gap: 10px;
@@ -1937,7 +1955,8 @@ html.is-debug .debug-overlay.is-open {
 }
 .apk-update-link,
 #apkUpdateLaterBtn,
-#apkUpdateInstallBtn {
+#apkUpdateInstallBtn,
+#apkUpdateDownloadBtn {
   flex: 1 1 140px;
   text-align: center;
   text-decoration: none;
@@ -1954,15 +1973,21 @@ html.is-debug .debug-overlay.is-open {
   background: #f59e0b;
   color: #111827;
 }
+#apkUpdateDownloadBtn {
+  background: #0ea5e9;
+  color: #0f172a;
+}
 #apkUpdateLaterBtn {
   background: #334155;
   color: #f8fafc;
 }
 .apk-update-link:focus,
 #apkUpdateInstallBtn:focus,
+#apkUpdateDownloadBtn:focus,
 #apkUpdateLaterBtn:focus,
 .apk-update-link.cursor,
 #apkUpdateInstallBtn.cursor,
+#apkUpdateDownloadBtn.cursor,
 #apkUpdateLaterBtn.cursor {
   outline: 3px solid #22d3ee;
   outline-offset: 3px;
@@ -1978,9 +2003,11 @@ body.is-tv .apk-update-banner p,
 html.is-native-tv .apk-update-banner p { font-size: 1.15rem; }
 body.is-tv .apk-update-link,
 body.is-tv #apkUpdateInstallBtn,
+body.is-tv #apkUpdateDownloadBtn,
 body.is-tv #apkUpdateLaterBtn,
 html.is-native-tv .apk-update-link,
 html.is-native-tv #apkUpdateInstallBtn,
+html.is-native-tv #apkUpdateDownloadBtn,
 html.is-native-tv #apkUpdateLaterBtn {
   min-height: 58px;
   font-size: 1.1rem;

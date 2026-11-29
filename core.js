@@ -423,6 +423,7 @@ function hideApkUpdateBanner() {
   const el = document.getElementById("apkUpdateBanner");
   if (el) el.hidden = true;
   apkUpdateBusy = false;
+  setApkUpdateProgress(null);
 }
 
 function snoozeApkUpdate() {
@@ -435,9 +436,9 @@ function snoozeApkUpdate() {
 function apkUpdateActions() {
   return [
     document.getElementById("apkUpdateInstallBtn"),
+    document.getElementById("apkUpdateDownloadBtn"),
     document.getElementById("apkUpdateLaterBtn"),
-    document.getElementById("apkUpdateLink"),
-  ].filter((el) => el && !el.hidden);
+  ].filter((el) => el && !el.hidden && !el.disabled);
 }
 
 function focusApkUpdateAction(idx) {
@@ -470,6 +471,20 @@ function setApkUpdateStatus(text) {
   status.textContent = text;
 }
 
+function setApkUpdateProgress(pct) {
+  const wrap = document.getElementById("apkUpdateProgressWrap");
+  const bar = document.getElementById("apkUpdateProgressBar");
+  if (!wrap || !bar) return;
+  if (pct == null || pct < 0) {
+    wrap.hidden = true;
+    bar.style.width = "0%";
+    return;
+  }
+  wrap.hidden = false;
+  const n = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  bar.style.width = n + "%";
+}
+
 function streamBoxPlugin() {
   try {
     const cap = window.Capacitor;
@@ -479,51 +494,94 @@ function streamBoxPlugin() {
   }
 }
 
+function bindApkInstallListener(plugin) {
+  if (!plugin || typeof plugin.addListener !== "function" || plugin.__apkInstallBound) return;
+  plugin.__apkInstallBound = true;
+  plugin.addListener("apkInstall", (ev) => {
+    if (!ev) return;
+    if (ev.status === "downloading") {
+      const p = typeof ev.progress === "number" ? ev.progress : 0;
+      setApkUpdateProgress(p);
+      setApkUpdateStatus(p > 0 ? "Descargando… " + p + "%" : "Descargando la app…");
+    } else if (ev.status === "installing") {
+      setApkUpdateProgress(100);
+      setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
+      apkUpdateBusy = false;
+    } else if (ev.status === "error") {
+      setApkUpdateStatus(ev.error || "Error al instalar. Prueba Descargar.");
+      setApkUpdateProgress(null);
+      apkUpdateBusy = false;
+      focusApkUpdateAction(1);
+    }
+  });
+}
+
 async function startApkInstall(url) {
   const target = url || apkUpdateUrl;
   if (!target || apkUpdateBusy) return;
   apkUpdateBusy = true;
-  setApkUpdateStatus("Descargando la app…");
+  setApkUpdateProgress(0);
+  setApkUpdateStatus("Descargando la app… 0%");
   const plugin = streamBoxPlugin();
+  bindApkInstallListener(plugin);
   if (plugin && typeof plugin.installApk === "function") {
     try {
-      if (typeof plugin.addListener === "function" && !plugin.__apkInstallBound) {
-        plugin.__apkInstallBound = true;
-        plugin.addListener("apkInstall", (ev) => {
-          if (!ev) return;
-          if (ev.status === "downloading") setApkUpdateStatus("Descargando la app…");
-          else if (ev.status === "installing") setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
-          else if (ev.status === "error") {
-            setApkUpdateStatus(ev.error || "Error al instalar");
-            apkUpdateBusy = false;
-          }
-        });
-      }
       await plugin.installApk({ url: target });
+      setApkUpdateProgress(100);
       setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
+      apkUpdateBusy = false;
       return;
     } catch (e) {
-      setApkUpdateStatus("No se pudo instalar sola. Usa Instalar / Descargar.");
+      setApkUpdateStatus("No se pudo instalar sola. Usa Descargar.");
+      setApkUpdateProgress(null);
       apkUpdateBusy = false;
+      focusApkUpdateAction(1);
+      return;
     }
   }
-  // APK antigua sin installApk: abrir la URL (Downloader / navegador del TV).
+  // APK sin installApk: abrir descarga externa.
+  await openApkDownload(target);
+}
+
+async function openApkDownload(url) {
+  const target = url || apkUpdateUrl;
+  if (!target) return;
+  setApkUpdateStatus("Abriendo descarga…");
+  setApkUpdateProgress(null);
+  const plugin = streamBoxPlugin();
+  try {
+    if (plugin && typeof plugin.openExternal === "function") {
+      await plugin.openExternal({ url: target });
+      setApkUpdateStatus("Descarga abierta en el sistema. Instálala y vuelve aquí.");
+      apkUpdateBusy = false;
+      return;
+    }
+  } catch (e) {}
   try {
     const link = document.getElementById("apkUpdateLink");
     if (link) {
-      link.hidden = false;
       link.href = target;
+      link.hidden = false;
     }
-    window.location.assign(target);
+    // No navegar la WebView entera: abrir en ventana / ancla.
+    const a = document.createElement("a");
+    a.href = target;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.download = "";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setApkUpdateStatus("Si no empieza, usa el mando en Descargar otra vez.");
   } catch (e) {
-    setApkUpdateStatus("Abre Descargar con OK.");
-    apkUpdateBusy = false;
-    focusApkUpdateAction(0);
+    setApkUpdateStatus("No se pudo abrir la descarga.");
   }
+  apkUpdateBusy = false;
 }
 
 function bindApkUpdateUi() {
   const install = document.getElementById("apkUpdateInstallBtn");
+  const download = document.getElementById("apkUpdateDownloadBtn");
   const later = document.getElementById("apkUpdateLaterBtn");
   const link = document.getElementById("apkUpdateLink");
   if (install && !install._bound) {
@@ -533,16 +591,18 @@ function bindApkUpdateUi() {
       startApkInstall(apkUpdateUrl);
     });
   }
+  if (download && !download._bound) {
+    download._bound = true;
+    download.addEventListener("click", (e) => {
+      e.preventDefault();
+      openApkDownload(apkUpdateUrl);
+    });
+  }
   if (later && !later._bound) {
     later._bound = true;
     later.addEventListener("click", snoozeApkUpdate);
   }
-  if (link && !link._bound) {
-    link._bound = true;
-    link.addEventListener("click", () => {
-      setApkUpdateStatus("Descarga iniciada…");
-    });
-  }
+  if (link && apkUpdateUrl) link.href = apkUpdateUrl;
 }
 
 function handleApkUpdateKeys(e) {
@@ -606,15 +666,12 @@ async function checkNativeApkUpdate() {
   if (link) {
     link.href = apkUpdateUrl;
     link.setAttribute("download", flavor === "tv" ? "streambox-tv.apk" : "streambox-android.apk");
-    // Con plugin nativo el botón Instalar basta; el enlace queda de respaldo.
-    link.hidden = !!(streamBoxPlugin() && typeof streamBoxPlugin().installApk === "function");
   }
   bindApkUpdateUi();
   banner.hidden = false;
-  setApkUpdateStatus("Preparando descarga…");
+  setApkUpdateProgress(null);
+  setApkUpdateStatus("Elige Instalar ahora o Descargar.");
   focusApkUpdateAction(0);
-  // Autoinstalación: no hace falta llegar al banner con el mando.
-  startApkInstall(apkUpdateUrl);
 }
 
 detectDevice();
@@ -1008,6 +1065,7 @@ function focusTvHeader(index) {
 }
 
 function enterTvChannelsColumn() {
+  flushCategorySelect({ keepFocus: true });
   currentFocus.col = 1;
   const playing = findVirtualIndexByChannelId(currentlyPlayingId);
   currentFocus.row = playing >= 0 ? playing : 0;
@@ -4725,10 +4783,52 @@ function channelsForCategory(name) {
   return categoriesData[name] || [];
 }
 
+let categoryNamesCache = [];
+let categorySelectTimer = null;
+let pendingCategoryName = null;
+
+function markCategoryActive(categoryName) {
+  if (!categoriesContainer) return;
+  const kids = categoriesContainer.children;
+  for (let i = 0; i < kids.length; i++) {
+    const b = kids[i];
+    if (!b || !b.classList) continue;
+    b.classList.toggle("active", b.dataset.category === categoryName);
+  }
+}
+
+/**
+ * En TV, al bajar categorías no se recargan los canales en cada flecha
+ * (con cientos de categorías eso trababa el mando). Solo se marca el
+ * cursor; la lista se pinta al soltar / al entrar en canales.
+ */
+function scheduleCategorySelect(categoryName, opts) {
+  if (!categoryName) return;
+  pendingCategoryName = categoryName;
+  markCategoryActive(categoryName);
+  clearTimeout(categorySelectTimer);
+  categorySelectTimer = setTimeout(() => {
+    categorySelectTimer = null;
+    const name = pendingCategoryName;
+    pendingCategoryName = null;
+    if (name) selectCategory(name, Object.assign({ keepFocus: true }, opts || {}));
+  }, 220);
+}
+
+function flushCategorySelect(opts) {
+  clearTimeout(categorySelectTimer);
+  categorySelectTimer = null;
+  const name = pendingCategoryName;
+  pendingCategoryName = null;
+  if (name) selectCategory(name, opts);
+}
+
 function renderCategoryButtons(keepSelection) {
   if (!categoriesContainer) return;
   categoriesContainer.innerHTML = "";
   const names = listCategoryNames();
+  categoryNamesCache = names.slice();
+  const frag = document.createDocumentFragment();
   names.forEach((catName) => {
     const btn = document.createElement("button");
     btn.className = "category-btn";
@@ -4741,19 +4841,18 @@ function renderCategoryButtons(keepSelection) {
       const search = document.getElementById("channelSearch");
       if (search) search.value = "";
       searchQuery = "";
+      clearTimeout(categorySelectTimer);
+      pendingCategoryName = null;
       selectCategory(catName);
       if (isTvLayout()) {
         enterTvChannelsColumn();
         updateCursorVisuals();
       }
     });
-    categoriesContainer.appendChild(btn);
+    frag.appendChild(btn);
   });
-  if (keepSelection) {
-    document.querySelectorAll(".category-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.category === currentCategory);
-    });
-  }
+  categoriesContainer.appendChild(frag);
+  if (keepSelection) markCategoryActive(currentCategory);
 }
 
 function renderCategories() {
@@ -4773,10 +4872,11 @@ function updateSortButton() {
 }
 
 function selectCategory(categoryName, opts) {
+  clearTimeout(categorySelectTimer);
+  categorySelectTimer = null;
+  pendingCategoryName = null;
   currentCategory = categoryName;
-  document.querySelectorAll(".category-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.category === categoryName);
-  });
+  markCategoryActive(categoryName);
 
   renderChannels(channelsForCategory(categoryName));
   if (channelColumnTitle) {
@@ -7484,7 +7584,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261129a");
+  url.searchParams.set("v", "20261129b");
   window.location.replace(url.toString());
 }
 
@@ -7893,7 +7993,7 @@ document.addEventListener("keydown", (e) => {
   if (isTvLayout()) e.preventDefault();
   else if (e.key !== "Enter" && !isConfirmKey(e)) e.preventDefault();
 
-  const categories = document.querySelectorAll(".category-btn");
+  const catCount = categoryNamesCache.length || document.querySelectorAll(".category-btn").length;
   const channels = document.querySelectorAll(".channel-item");
   const headerActions = getTvHeaderActions();
 
@@ -7932,15 +8032,16 @@ document.addEventListener("keydown", (e) => {
       if (cols > 1 && currentFocus.row % cols > 0) {
         currentFocus.row--;
         if (isTvLayout()) ensureTvChannelVisible();
-      } else if (categories.length > 0) {
+      } else if (catCount > 0) {
         focusTvCategoryColumn();
       }
     }
   } else if (e.key === "ArrowDown") {
-    if (currentFocus.col === 0 && currentFocus.row < categories.length - 1) {
+    if (currentFocus.col === 0 && currentFocus.row < catCount - 1) {
       currentFocus.row++;
-      if (isTvLayout() && categories[currentFocus.row]) {
-        selectCategory(categories[currentFocus.row].dataset.category, { keepFocus: true });
+      if (isTvLayout()) {
+        const name = categoryNamesCache[currentFocus.row];
+        if (name) scheduleCategorySelect(name, { keepFocus: true });
       }
     } else if (currentFocus.col === 1) {
       const cols = channelGridCols();
@@ -7954,8 +8055,9 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "ArrowUp") {
     if (currentFocus.col === 0 && currentFocus.row > 0) {
       currentFocus.row--;
-      if (isTvLayout() && categories[currentFocus.row]) {
-        selectCategory(categories[currentFocus.row].dataset.category, { keepFocus: true });
+      if (isTvLayout()) {
+        const name = categoryNamesCache[currentFocus.row];
+        if (name) scheduleCategorySelect(name, { keepFocus: true });
       }
     } else if (currentFocus.col === 0 && currentFocus.row <= 0 && isTvLayout()) {
       focusTvHeader(0);
@@ -7973,7 +8075,7 @@ document.addEventListener("keydown", (e) => {
       return;
     }
   } else if (isConfirmKey(e)) {
-    if (currentFocus.col === 0 && categories[currentFocus.row]) {
+    if (currentFocus.col === 0 && (categoryNamesCache[currentFocus.row] || catCount)) {
       if (isTvLayout()) enterTvChannelsColumn();
       else {
         currentFocus.col = 1;

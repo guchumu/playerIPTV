@@ -85,7 +85,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261129a" />
+      <link rel="stylesheet" href="style.css?v=20261129b" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -330,11 +330,15 @@
     <div id="apkUpdateBanner" class="apk-update-banner" hidden role="dialog" aria-modal="true" aria-labelledby="apkUpdateTitle">
         <div class="apk-update-card">
             <h2 id="apkUpdateTitle">App nueva disponible</h2>
-            <p id="apkUpdateMsg">Mejor buffer y menos cortes. Se descarga e instala sola; confirma en el instalador del sistema si te lo pide.</p>
+            <p id="apkUpdateMsg">Mejor buffer y menos cortes. Descarga e instala la APK; confirma en el instalador del sistema si te lo pide.</p>
             <p id="apkUpdateStatus" class="apk-update-status" hidden></p>
+            <div id="apkUpdateProgressWrap" class="apk-update-progress" hidden>
+                <div id="apkUpdateProgressBar" class="apk-update-progress-bar"></div>
+            </div>
             <div class="apk-update-actions">
                 <button type="button" id="apkUpdateInstallBtn" class="apk-update-link">Instalar ahora</button>
-                <a id="apkUpdateLink" class="apk-update-link apk-update-fallback" href="downloads/" hidden>Descargar</a>
+                <button type="button" id="apkUpdateDownloadBtn" class="apk-update-link apk-update-fallback">Descargar</button>
+                <a id="apkUpdateLink" class="apk-update-link apk-update-fallback" href="downloads/" hidden tabindex="-1" aria-hidden="true">Descargar</a>
                 <button type="button" id="apkUpdateLaterBtn">Más tarde</button>
             </div>
         </div>
@@ -466,6 +470,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261129a"></script>
+    <script src="core.js?v=20261129b"></script>
 </body>
 </html>
