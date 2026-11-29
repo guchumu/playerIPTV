@@ -93,7 +93,7 @@ public class StreamBoxPlugin extends Plugin {
     }
 
     /** Sube esto cuando el buffer/player nativo cambie de verdad (avisar APK vieja). */
-    public static final int PLAYER_BUILD = 6;
+    public static final int PLAYER_BUILD = 7;
 
     static String versionName(Context ctx) {
         if (ctx == null) return "";
@@ -273,19 +273,7 @@ public class StreamBoxPlugin extends Plugin {
                 final File listo = descargarApk(ctx, url.trim());
                 act.runOnUiThread(() -> {
                     try {
-                        if (Build.VERSION.SDK_INT >= 26) {
-                            PackageManager pm = ctx.getPackageManager();
-                            if (pm != null && !pm.canRequestPackageInstalls()) {
-                                try {
-                                    Intent perm = new Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse("package:" + ctx.getPackageName())
-                                    );
-                                    perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                    act.startActivity(perm);
-                                } catch (Throwable ignored) {}
-                            }
-                        }
+                        pedirPermisoInstalar(ctx, act);
                         lanzarInstalador(ctx, act, listo);
                         emitApk("installing", 100, null);
                         JSObject ok = new JSObject();
@@ -307,7 +295,10 @@ public class StreamBoxPlugin extends Plugin {
         });
     }
 
-    /** Abre la URL del APK en el navegador / Downloader del TV (respaldo). */
+    /**
+     * Abre la URL del APK: el sistema la descarga / muestra el instalador.
+     * En TV no depende de Chrome (ACTION_VIEW + tipo APK).
+     */
     @PluginMethod
     public void openExternal(PluginCall call) {
         String url = call.getString("url");
@@ -316,18 +307,50 @@ public class StreamBoxPlugin extends Plugin {
             return;
         }
         Activity act = getActivity();
-        if (act == null) {
+        Context ctx = getContext();
+        if (act == null || ctx == null) {
             call.reject("Sin actividad");
             return;
         }
+        final String u = url.trim();
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()));
+            Uri uri = Uri.parse(u);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            if (u.toLowerCase().contains(".apk")) {
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+            } else {
+                i.setData(uri);
+            }
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.addCategory(Intent.CATEGORY_BROWSABLE);
             act.startActivity(i);
             call.resolve();
         } catch (Throwable t) {
-            String msg = t.getMessage() != null ? t.getMessage() : "No se pudo abrir";
-            call.reject(msg);
+            // Respaldo: DownloadManager (sin navegador).
+            try {
+                android.app.DownloadManager dm =
+                    (android.app.DownloadManager) ctx.getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm == null) throw new IllegalStateException("Sin DownloadManager");
+                android.app.DownloadManager.Request req =
+                    new android.app.DownloadManager.Request(Uri.parse(u));
+                req.setMimeType("application/vnd.android.package-archive");
+                req.setNotificationVisibility(
+                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                );
+                req.setTitle("StreamBox IPTV");
+                req.setDescription("Descargando actualización");
+                req.setDestinationInExternalFilesDir(
+                    ctx, android.os.Environment.DIRECTORY_DOWNLOADS, "streambox-update.apk"
+                );
+                dm.enqueue(req);
+                JSObject ok = new JSObject();
+                ok.put("ok", true);
+                ok.put("downloadManager", true);
+                call.resolve(ok);
+            } catch (Throwable t2) {
+                String msg = t.getMessage() != null ? t.getMessage() : "No se pudo abrir";
+                call.reject(msg);
+            }
         }
     }
 
@@ -341,6 +364,21 @@ public class StreamBoxPlugin extends Plugin {
         } catch (Throwable ignored) {}
     }
 
+    private static void pedirPermisoInstalar(Context ctx, Activity act) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            if (pm != null && !pm.canRequestPackageInstalls()) {
+                Intent perm = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + ctx.getPackageName())
+                );
+                perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(perm);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private File descargarApk(Context ctx, String urlStr) throws Exception {
         File dir = new File(ctx.getCacheDir(), "apk-updates");
         if (!dir.exists() && !dir.mkdirs()) {
@@ -349,14 +387,19 @@ public class StreamBoxPlugin extends Plugin {
         File out = new File(dir, "streambox-update.apk");
         HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(20000);
-        conn.setReadTimeout(120000);
+        conn.setReadTimeout(180000);
         conn.setInstanceFollowRedirects(true);
         conn.setRequestProperty("User-Agent", "StreamBoxIPTV/" + PLAYER_BUILD);
         int code = conn.getResponseCode();
         if (code < 200 || code >= 300) {
             throw new IllegalStateException("HTTP " + code);
         }
-        long total = conn.getContentLengthLong();
+        long total = -1;
+        try {
+            total = conn.getContentLengthLong();
+        } catch (Throwable ignored) {
+            total = conn.getContentLength();
+        }
         long leidos = 0;
         int lastPct = -1;
         long lastEmit = 0;
@@ -370,7 +413,6 @@ public class StreamBoxPlugin extends Plugin {
                 if (total > 0) {
                     pct = (int) Math.min(99, (leidos * 100L) / total);
                 } else {
-                    // Sin Content-Length (~45 MB típico): estimar por MB.
                     pct = (int) Math.min(95, leidos / (450 * 1024));
                 }
                 long now = System.currentTimeMillis();

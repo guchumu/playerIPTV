@@ -405,7 +405,7 @@ async function refreshNativeTvFlag() {
 }
 
 /* Clave nueva: un “Más tarde” viejo no debe ocultar la actualización 3 días. */
-const APK_UPDATE_SNOOZE_KEY = "streambox_apk_update_snooze_v6";
+const APK_UPDATE_SNOOZE_KEY = "streambox_apk_update_snooze_v7";
 const APK_SNOOZE_MS = 12 * 60 * 60 * 1000; /* 12 h, no 3 días */
 let apkUpdateUrl = "";
 let apkUpdateBusy = false;
@@ -539,88 +539,71 @@ function withTimeout(promise, ms) {
   });
 }
 
-function apkDownloadsPageUrl() {
+function apkFileUrl() {
   const flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
-  const auto = flavor === "mobile" ? "android" : "tv";
+  const rel =
+    flavor === "mobile"
+      ? "downloads/android.apk"
+      : isTvLayout() || isTvChrome() || flavor === "tv"
+        ? "downloads/tv.apk"
+        : "downloads/tv.apk";
   try {
-    return new URL("downloads/?auto=" + auto, window.location.href).href;
+    return new URL(rel, window.location.href).href;
   } catch (e) {
-    return "https://acortador.vip/player/downloads/?auto=" + auto;
+    return "https://acortador.vip/player/" + rel;
   }
 }
 
-/** Abre una URL fuera del WebView (navegador / Downloader). */
-async function openInSystemBrowser(url) {
-  if (!url) return false;
-  const plugin = streamBoxPlugin();
-  try {
-    if (plugin && typeof plugin.openExternal === "function") {
-      await withTimeout(plugin.openExternal({ url: url }), 6000);
-      return true;
-    }
-  } catch (e) {}
-  try {
-    const cap = window.Capacitor;
-    const Browser = cap && cap.Plugins && cap.Plugins.Browser;
-    if (Browser && typeof Browser.open === "function") {
-      await withTimeout(Browser.open({ url: url }), 6000);
-      return true;
-    }
-  } catch (e) {}
-  try {
-    const cap = window.Capacitor;
-    const App = cap && cap.Plugins && cap.Plugins.App;
-    if (App && typeof App.openUrl === "function") {
-      await withTimeout(App.openUrl({ url: url }), 6000);
-      return true;
-    }
-  } catch (e) {}
-  // Intent nativo Android (funciona en muchas TV sin plugin nuevo).
-  try {
-    const u = new URL(url);
-    if (u.protocol === "http:" || u.protocol === "https:") {
-      const intent =
-        "intent://" +
-        u.host +
-        u.pathname +
-        u.search +
-        u.hash +
-        "#Intent;scheme=" +
-        u.protocol.replace(":", "") +
-        ";action=android.intent.action.VIEW;end";
-      window.location.href = intent;
-      return true;
-    }
-  } catch (e) {}
-  try {
-    const w = window.open(url, "_blank");
-    if (w) return true;
-  } catch (e) {}
-  try {
-    window.location.assign(url);
-    return true;
-  } catch (e) {}
-  return false;
-}
-
-/** Solo abre la web de descargas (con auto=tv/android). Sin installApk nativo. */
+/**
+ * Descarga e instala el APK.
+ * 1) Plugin nativo installApk (barra de %).
+ * 2) openExternal → DownloadManager / instalador.
+ * 3) Navegar al .apk en el WebView (dispara la descarga del sistema).
+ * Nunca usa intent:// (en TV sale “página no disponible”).
+ */
 async function startApkInstall() {
   if (apkUpdateBusy) apkUpdateBusy = false;
   apkUpdateBusy = true;
-  setApkUpdateProgress(null);
-  const page = apkDownloadsPageUrl();
-  setApkUpdateStatus("Abriendo la página de descarga…");
-  try {
-    const ok = await openInSystemBrowser(page);
-    if (ok) {
-      setApkUpdateStatus("Página abierta. Descarga el APK e instálalo. Luego vuelve con Atrás.");
-    } else {
-      setApkUpdateStatus("No se pudo abrir. Ve a acortador.vip/player/downloads/");
+  const apkUrl = apkFileUrl();
+  apkUpdateUrl = apkUrl;
+  setApkUpdateProgress(0);
+  setApkUpdateStatus("Descargando APK…");
+  const plugin = streamBoxPlugin();
+  bindApkInstallListener(plugin);
+
+  if (plugin && typeof plugin.installApk === "function") {
+    try {
+      await withTimeout(plugin.installApk({ url: apkUrl }), 300000);
+      setApkUpdateProgress(100);
+      setApkUpdateStatus("Instalador abierto. Confirma con OK.");
+      apkUpdateBusy = false;
+      return;
+    } catch (e) {
+      setApkUpdateStatus("Reintentando descarga…");
     }
-  } finally {
-    apkUpdateBusy = false;
-    focusApkUpdateAction(0);
   }
+
+  if (plugin && typeof plugin.openExternal === "function") {
+    try {
+      await withTimeout(plugin.openExternal({ url: apkUrl }), 10000);
+      setApkUpdateProgress(null);
+      setApkUpdateStatus("Descarga en curso. Cuando acabe, ábrela e instala.");
+      apkUpdateBusy = false;
+      return;
+    } catch (e) {}
+  }
+
+  // WebView: ir directo al .apk (Content-Type package-archive → descarga).
+  setApkUpdateProgress(null);
+  setApkUpdateStatus("Iniciando descarga del APK… Espera y confirma la instalación.");
+  window.setTimeout(() => {
+    try {
+      window.location.href = apkUrl;
+    } catch (e) {
+      setApkUpdateStatus("No se pudo descargar. Prueba desde el móvil: acortador.vip/player/downloads/tv.apk");
+      apkUpdateBusy = false;
+    }
+  }, 500);
 }
 
 function bindApkUpdateUi() {
@@ -706,15 +689,11 @@ async function checkNativeApkUpdate() {
   } catch (e) {}
   const banner = document.getElementById("apkUpdateBanner");
   if (!banner) return;
-  try {
-    apkUpdateUrl = apkDownloadsPageUrl();
-  } catch (e) {
-    apkUpdateUrl = "downloads/?auto=tv";
-  }
+  apkUpdateUrl = apkFileUrl();
   bindApkUpdateUi();
   banner.hidden = false;
   setApkUpdateProgress(null);
-  setApkUpdateStatus("Pulsa Descargar e instalar para abrir la web.");
+  setApkUpdateStatus("Pulsa Abrir descarga: bajará el APK e iniciará la instalación.");
   focusApkUpdateAction(0);
 }
 
@@ -7658,7 +7637,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261129f");
+  url.searchParams.set("v", "20261130a");
   window.location.replace(url.toString());
 }
 
