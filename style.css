@@ -2683,11 +2683,20 @@ html.is-native-tv .categories-list {
   white-space: normal !important;
 }
 html.is-native-tv body .channels-grid,
+body.is-tv .channels-grid,
 body.is-tv.channels-as-grid .channels-grid,
 html.is-native-tv body.channels-as-grid .channels-grid,
 html.is-native-tv .channels-grid {
-  grid-template-columns: repeat(var(--channel-cols, 4), minmax(0, 1fr)) !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   gap: 10px !important;
+}
+html.is-native-tv body.channels-as-grid .channel-item,
+body.is-tv.channels-as-grid .channel-item,
+body.is-tv .channels-grid .channel-item {
+  min-height: 168px !important;
+  height: 168px !important;
+  max-height: 168px !important;
 }
 
 /* iPhone X apaisado mide 812×375: no entra en max-width:768px y caería

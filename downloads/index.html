@@ -12,35 +12,82 @@
       font-family: system-ui, sans-serif;
       background: radial-gradient(circle at top, #1f2937 0%, #111827 50%, #020617 100%);
       color: #e5e7eb;
-      padding: 2.5rem 1.2rem;
+      padding: 2rem 1.2rem 3rem;
     }
-    main { max-width: 36rem; margin: 0 auto; }
-    h1 { font-size: 1.6rem; margin: 0 0 0.4rem; }
+    main { max-width: 40rem; margin: 0 auto; }
+    h1 { font-size: 1.8rem; margin: 0 0 0.5rem; }
     p { color: #94a3b8; line-height: 1.45; }
     a.file {
       display: block;
-      margin: 0.75rem 0;
-      padding: 1rem 1.15rem;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 12px;
+      margin: 0.85rem 0;
+      padding: 1.15rem 1.25rem;
+      background: rgba(15, 23, 42, 0.95);
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      border-radius: 14px;
       color: #e0e7ff;
       text-decoration: none;
-      font-weight: 650;
+      font-weight: 700;
+      font-size: 1.15rem;
+      min-height: 64px;
     }
-    a.file:hover { border-color: #6366f1; }
-    a.file small { display: block; font-weight: 500; color: #94a3b8; margin-top: 0.3rem; }
+    a.file:focus, a.file.cursor {
+      outline: 3px solid #fbbf24;
+      outline-offset: 3px;
+      border-color: #f59e0b;
+    }
+    a.file.primary {
+      background: #f59e0b;
+      color: #111827;
+      border-color: #fbbf24;
+    }
+    a.file small { display: block; font-weight: 500; color: inherit; opacity: 0.75; margin-top: 0.35rem; font-size: 0.9rem; }
     .back { color: #a5b4fc; }
+    #status { color: #93c5fd; font-weight: 650; min-height: 1.4em; }
   </style>
 </head>
 <body>
   <main>
     <p><a class="back" href="../">← StreamBox IPTV</a></p>
-    <h1>Descargas</h1>
-    <p>Instala el APK que corresponda. En la tele usa Downloader o el navegador.</p>
-    <a class="file" href="tv.apk">tv.apk<small>Android TV · Google Streamer · Fire Stick</small></a>
-    <a class="file" href="android.apk">android.apk<small>Teléfono y tablet Android · PiP y Chromecast</small></a>
+    <h1>Descargas StreamBox</h1>
+    <p id="lead">Elige el APK. En la tele: OK sobre el botón amarillo.</p>
+    <p id="status"></p>
+    <a id="btnTv" class="file primary" href="tv.apk">Descargar TV (tv.apk)<small>Android TV · Google Streamer · Fire Stick</small></a>
+    <a id="btnAndroid" class="file" href="android.apk">Descargar móvil (android.apk)<small>Teléfono y tablet Android</small></a>
     <a class="file" href="ios.ipa">ios.ipa<small>iPhone / iPad (si está publicado)</small></a>
   </main>
+  <script>
+    (function () {
+      var auto = "";
+      try {
+        auto = String(new URLSearchParams(location.search).get("auto") || "").toLowerCase();
+      } catch (e) {
+        var m = /[?&]auto=([^&]*)/.exec(location.search || "");
+        auto = m ? decodeURIComponent(m[1]).toLowerCase() : "";
+      }
+      var status = document.getElementById("status");
+      var btnTv = document.getElementById("btnTv");
+      var btnAndroid = document.getElementById("btnAndroid");
+      var target = auto === "android" ? btnAndroid : btnTv;
+      if (target) {
+        target.classList.add("primary", "cursor");
+        try { target.focus(); } catch (e) {}
+      }
+      if (auto === "tv" || auto === "android") {
+        var href = target ? target.getAttribute("href") : "tv.apk";
+        if (status) status.textContent = "Descarga en 2 s… o pulsa OK ahora.";
+        setTimeout(function () {
+          if (status) status.textContent = "Descargando…";
+          location.href = href;
+        }, 2000);
+      }
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== "OK" && e.key !== "Select" && e.keyCode !== 13) return;
+        if (target) {
+          e.preventDefault();
+          location.href = target.getAttribute("href");
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -51,25 +51,26 @@
           if (forceTv) {
             document.documentElement.classList.add("is-native-tv", "login-landscape");
             try { localStorage.setItem("streambox_device_kind", "tv"); } catch (e2) {}
-            // Sin esto el meta viewport=device-width deja el splash en “caja de móvil”
-            // centrada en la tele (logo pequeño, bandas a los lados).
-            try {
-              var vp = document.getElementById("streamboxViewport") || document.querySelector('meta[name="viewport"]');
-              if (vp) {
-                vp.setAttribute(
-                  "content",
-                  "width=1280, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
-                );
-              }
-            } catch (eVp) {}
             function markTvBody() {
               if (!document.body) return;
-              document.body.classList.add("is-tv");
+              document.body.classList.add("is-tv", "channels-as-grid", "tv-channels-open");
               document.body.classList.remove("is-mobile");
             }
             markTvBody();
             document.addEventListener("DOMContentLoaded", markTvBody);
           }
+          try {
+            if (n && n.versionName) {
+              var ver = String(n.versionName).replace(/^v/i, "").trim();
+              if (ver) {
+                document.addEventListener("DOMContentLoaded", function () {
+                  document.querySelectorAll("[data-app-version]").forEach(function (el) {
+                    el.textContent = "v" + ver;
+                  });
+                });
+              }
+            }
+          } catch (eVer) {}
           var s = JSON.parse(localStorage.getItem("xtream_user") || "null");
           if (s && ((s.username && s.password) || s.pwEnc || s.m3uUrl)) {
             document.documentElement.classList.add("has-session");
@@ -96,7 +97,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261129e" />
+      <link rel="stylesheet" href="style.css?v=20261129f" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -105,7 +106,7 @@
             <img src="logo.svg" alt="" class="splash-logo" />
             <h1 class="splash-title">StreamBox IPTV</h1>
             <p class="splash-tagline">Tu televisión, en cualquier pantalla</p>
-            <p class="splash-version" data-app-version>v1.0.17</p>
+            <p class="splash-version" data-app-version>v1.0.36</p>
             <p class="splash-hint">
                 <span class="splash-hint-touch">Pulsa para continuar</span>
                 <span class="splash-hint-tv">Pulsa OK para continuar</span>
@@ -118,7 +119,7 @@
             <div class="login-head">
                 <img src="logo.svg" alt="" class="login-logo" />
                 <h1>StreamBox IPTV</h1>
-                <p class="build-tag" data-app-version>v1.0.17</p>
+                <p class="build-tag" data-app-version>v1.0.36</p>
                 <p class="login-tv-hint">En la tele: el código QR queda a la derecha. Con el móvil, ábrelo y carga la lista.</p>
             </div>
 
@@ -192,7 +193,7 @@
         <header class="compact-header">
             <div class="header-left">
                 <h1>StreamBox IPTV</h1>
-                <span class="header-version" data-app-version>v1.0.17</span>
+                <span class="header-version" data-app-version>v1.0.36</span>
             </div>
             <div class="header-right">
                 <span id="accountExpiryLabel" class="header-settings-hide"></span>
@@ -347,7 +348,7 @@
                 <div id="apkUpdateProgressBar" class="apk-update-progress-bar"></div>
             </div>
             <div class="apk-update-actions">
-                <button type="button" id="apkUpdateInstallBtn" class="apk-update-link">Descargar e instalar</button>
+                <button type="button" id="apkUpdateInstallBtn" class="apk-update-link">Abrir descarga</button>
                 <button type="button" id="apkUpdateLaterBtn">Más tarde</button>
             </div>
         </div>
@@ -479,6 +480,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261129e"></script>
+    <script src="core.js?v=20261129f"></script>
 </body>
 </html>

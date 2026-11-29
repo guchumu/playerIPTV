@@ -27,7 +27,7 @@ if (!String.prototype.padStart) {
 }
 
 const EPG_URL = "epg_api.php";
-const APP_VERSION = "1.0.17";
+const APP_VERSION = "1.0.36";
 const DNS_XDP_KEY = "streambox_dns_xdp";
 const DEBUG_KEY = "streambox_debug";
 
@@ -95,9 +95,11 @@ function enableStreamBoxDebug() {
 })();
 
 function appVersion() {
+  // Misma cifra en splash y resto: la del APK si existe, si no la de la web.
   try {
     const n = window.StreamBoxNative;
-    if (n && n.versionName) return String(n.versionName).replace(/^v/i, "").trim();
+    const raw = n && n.versionName ? String(n.versionName).replace(/^v/i, "").trim() : "";
+    if (raw) return raw;
   } catch (e) {}
   return APP_VERSION;
 }
@@ -360,6 +362,7 @@ function detectDevice() {
   else if (!isNativeApp()) rememberDeviceKind("mobile");
   if (!isTV) document.body.classList.remove("tv-channels-open");
   applyTvViewport();
+  if (isTV) forceTvShell();
   applyTvChrome();
   applyAppVersion();
   applySettingsButton();
@@ -536,17 +539,23 @@ function withTimeout(promise, ms) {
   });
 }
 
-/** Descarga el APK por el camino que funcione en esta tele. */
-async function openApkDownload(url) {
-  const target = url || apkUpdateUrl;
-  if (!target) return false;
-  setApkUpdateStatus("Iniciando descarga…");
-  setApkUpdateProgress(null);
+function apkDownloadsPageUrl() {
+  const flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
+  const auto = flavor === "mobile" ? "android" : "tv";
+  try {
+    return new URL("downloads/?auto=" + auto, window.location.href).href;
+  } catch (e) {
+    return "https://acortador.vip/player/downloads/?auto=" + auto;
+  }
+}
+
+/** Abre una URL fuera del WebView (navegador / Downloader). */
+async function openInSystemBrowser(url) {
+  if (!url) return false;
   const plugin = streamBoxPlugin();
   try {
     if (plugin && typeof plugin.openExternal === "function") {
-      await withTimeout(plugin.openExternal({ url: target }), 8000);
-      setApkUpdateStatus("Descarga abierta. Instálala y vuelve a StreamBox.");
+      await withTimeout(plugin.openExternal({ url: url }), 6000);
       return true;
     }
   } catch (e) {}
@@ -554,8 +563,7 @@ async function openApkDownload(url) {
     const cap = window.Capacitor;
     const Browser = cap && cap.Plugins && cap.Plugins.Browser;
     if (Browser && typeof Browser.open === "function") {
-      await withTimeout(Browser.open({ url: target }), 8000);
-      setApkUpdateStatus("Descarga abierta. Instálala y vuelve a StreamBox.");
+      await withTimeout(Browser.open({ url: url }), 6000);
       return true;
     }
   } catch (e) {}
@@ -563,49 +571,52 @@ async function openApkDownload(url) {
     const cap = window.Capacitor;
     const App = cap && cap.Plugins && cap.Plugins.App;
     if (App && typeof App.openUrl === "function") {
-      await withTimeout(App.openUrl({ url: target }), 8000);
-      setApkUpdateStatus("Descarga abierta. Instálala y vuelve a StreamBox.");
+      await withTimeout(App.openUrl({ url: url }), 6000);
       return true;
     }
   } catch (e) {}
-  // Último recurso: el WebView de Android suele descargar el .apk al navegar.
-  setApkUpdateStatus("Descargando APK… (puedes volver con Atrás al acabar)");
-  window.setTimeout(() => {
-    try {
-      window.location.href = target;
-    } catch (e) {
-      setApkUpdateStatus("No se pudo abrir la descarga.");
+  // Intent nativo Android (funciona en muchas TV sin plugin nuevo).
+  try {
+    const u = new URL(url);
+    if (u.protocol === "http:" || u.protocol === "https:") {
+      const intent =
+        "intent://" +
+        u.host +
+        u.pathname +
+        u.search +
+        u.hash +
+        "#Intent;scheme=" +
+        u.protocol.replace(":", "") +
+        ";action=android.intent.action.VIEW;end";
+      window.location.href = intent;
+      return true;
     }
-  }, 400);
-  return true;
+  } catch (e) {}
+  try {
+    const w = window.open(url, "_blank");
+    if (w) return true;
+  } catch (e) {}
+  try {
+    window.location.assign(url);
+    return true;
+  } catch (e) {}
+  return false;
 }
 
-async function startApkInstall(url) {
-  const target = url || apkUpdateUrl;
-  if (!target) return;
-  if (apkUpdateBusy) {
-    // Si se quedó colgado un intento anterior, permitir reintentar.
-    apkUpdateBusy = false;
-  }
+/** Solo abre la web de descargas (con auto=tv/android). Sin installApk nativo. */
+async function startApkInstall() {
+  if (apkUpdateBusy) apkUpdateBusy = false;
   apkUpdateBusy = true;
-  setApkUpdateProgress(0);
-  setApkUpdateStatus("Descargando la app…");
-  const plugin = streamBoxPlugin();
-  bindApkInstallListener(plugin);
-  if (plugin && typeof plugin.installApk === "function") {
-    try {
-      await withTimeout(plugin.installApk({ url: target }), 180000);
-      setApkUpdateProgress(100);
-      setApkUpdateStatus("Abriendo el instalador… Confirma con OK.");
-      apkUpdateBusy = false;
-      return;
-    } catch (e) {
-      setApkUpdateStatus("Instalación nativa falló. Probando descarga…");
-      setApkUpdateProgress(null);
-    }
-  }
+  setApkUpdateProgress(null);
+  const page = apkDownloadsPageUrl();
+  setApkUpdateStatus("Abriendo la página de descarga…");
   try {
-    await openApkDownload(target);
+    const ok = await openInSystemBrowser(page);
+    if (ok) {
+      setApkUpdateStatus("Página abierta. Descarga el APK e instálalo. Luego vuelve con Atrás.");
+    } else {
+      setApkUpdateStatus("No se pudo abrir. Ve a acortador.vip/player/downloads/");
+    }
   } finally {
     apkUpdateBusy = false;
     focusApkUpdateAction(0);
@@ -695,19 +706,15 @@ async function checkNativeApkUpdate() {
   } catch (e) {}
   const banner = document.getElementById("apkUpdateBanner");
   if (!banner) return;
-  const flavor = (window.StreamBoxNative && window.StreamBoxNative.flavor) || "";
-  const apk = flavor === "tv" || isTvLayout() || isTvChrome()
-    ? data.tvApk || "downloads/tv.apk"
-    : data.androidApk || "downloads/android.apk";
   try {
-    apkUpdateUrl = new URL(apk, window.location.href).href;
+    apkUpdateUrl = apkDownloadsPageUrl();
   } catch (e) {
-    apkUpdateUrl = apk;
+    apkUpdateUrl = "downloads/?auto=tv";
   }
   bindApkUpdateUi();
   banner.hidden = false;
   setApkUpdateProgress(null);
-  setApkUpdateStatus("Pulsa Descargar e instalar.");
+  setApkUpdateStatus("Pulsa Descargar e instalar para abrir la web.");
   focusApkUpdateAction(0);
 }
 
@@ -745,15 +752,29 @@ function prefersNativeHls() {
 }
 
 function applyTvViewport() {
+  // No forzar width=1280: en varias teles activaba layout tablet y perdía la cuadrícula.
   try {
     const vp = document.getElementById("streamboxViewport") || document.querySelector('meta[name="viewport"]');
     if (!vp) return;
-    const tv = isTvLayout() || document.documentElement.classList.contains("is-native-tv");
-    const want = tv
-      ? "width=1280, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
-      : "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
+    const want = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
     if (vp.getAttribute("content") !== want) vp.setAttribute("content", want);
   } catch (e) {}
+}
+
+/** Asegura clases y CSS de tele (categorías | cuadrícula) aunque falle la detección. */
+function forceTvShell() {
+  const tv =
+    isTvChrome() ||
+    document.documentElement.classList.contains("is-native-tv") ||
+    rememberedDeviceKind() === "tv";
+  if (!tv) return false;
+  document.documentElement.classList.add("is-native-tv", "login-landscape");
+  document.body.classList.add("is-tv", "channels-as-grid", "tv-channels-open");
+  document.body.classList.remove("is-mobile", "use-settings-menu");
+  try {
+    document.documentElement.style.setProperty("--channel-cols", "4");
+  } catch (e) {}
+  return true;
 }
 
 function applyTvChrome() {
@@ -5227,6 +5248,7 @@ function buildVirtualList(channels) {
 }
 
 function renderChannels(channels) {
+  forceTvShell();
   sourceChannelList = Array.isArray(channels) ? channels.slice() : [];
   virtualList = buildVirtualList(sourceChannelList);
   virtualRange = { start: -1, end: -1, cols: 0 };
@@ -7636,7 +7658,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261129e");
+  url.searchParams.set("v", "20261129f");
   window.location.replace(url.toString());
 }
 
