@@ -97,9 +97,15 @@ function enableStreamBoxDebug() {
 function appVersion() {
   // Misma cifra en splash y resto: la del APK si existe, si no la de la web.
   try {
+    if (window.__STREAMBOX_VERSION) return String(window.__STREAMBOX_VERSION).replace(/^v/i, "").trim();
+  } catch (e0) {}
+  try {
     const n = window.StreamBoxNative;
     const raw = n && n.versionName ? String(n.versionName).replace(/^v/i, "").trim() : "";
-    if (raw) return raw;
+    if (raw) {
+      window.__STREAMBOX_VERSION = raw;
+      return raw;
+    }
   } catch (e) {}
   return APP_VERSION;
 }
@@ -107,7 +113,7 @@ function appVersion() {
 function applyAppVersion() {
   const label = "v" + appVersion();
   document.querySelectorAll("[data-app-version]").forEach((el) => {
-    el.textContent = label;
+    if (el.textContent !== label) el.textContent = label;
   });
 }
 
@@ -315,6 +321,14 @@ function hardwareLooksLikeTv(ua) {
   );
 }
 
+/** Cualquier APK StreamBox/Capacitor (salvo móvil en vertical estrecho). */
+function isStreamBoxApk() {
+  try {
+    if (window.StreamBoxNative) return true;
+  } catch (e) {}
+  return isNativeApp();
+}
+
 function detectDevice() {
   const ua = navigator.userAgent || "";
   const nativeTv = nativeTvFlag();
@@ -323,47 +337,45 @@ function detectDevice() {
   try {
     const n = window.StreamBoxNative;
     flavor = (n && n.flavor) || "";
-    hasNativePlayer = !!(n && (n.hasExo || n.exo || n.hasVlc));
+    hasNativePlayer = !!(n && (n.hasExo || n.exo || n.hasVlc || n.versionName || n.playerBuild != null));
   } catch (e) {}
+  const apk = isStreamBoxApk() || hasNativePlayer;
   const htmlNativeTv = document.documentElement.classList.contains("is-native-tv");
   const hwTv = hardwareLooksLikeTv(ua);
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   const noHover = window.matchMedia("(hover: none)").matches;
   const w = Math.max(window.innerWidth || 0, (window.screen && screen.width) || 0);
   const h = Math.max(window.innerHeight || 0, (window.screen && screen.height) || 0);
-  const wide = w >= 960;
-  const landscape = w >= h && w >= 600;
-  const rememberedTv = rememberedDeviceKind() === "tv";
-  // APK en tele: aunque el build diga flavor=mobile, el hardware manda.
+  const landscape = w >= h;
+  // Solo la APK móvil en vertical estrecho usa layout apilado. El resto (tele) = PC.
+  const phonePortraitMobile = flavor === "mobile" && !hwTv && w < 600 && h > w;
   const isTV =
-    flavor === "tv" ||
-    nativeTv === true ||
-    hwTv ||
-    htmlNativeTv ||
-    rememberedTv ||
-    (isNativeApp() && flavor !== "mobile") ||
-    (isNativeApp() && hasNativePlayer && (landscape || wide || hwTv)) ||
-    (!isNativeApp() && coarse && noHover && wide && h >= 500);
-  // Solo apilar (móvil) en teléfono real en vertical. Nunca por width≤768 en WebView de tele.
-  const phonePortrait = !hwTv && !isTV && w < 700 && h > w;
-  const isMobile =
-    !isTV && (phonePortrait || (flavor === "mobile" && !landscape && w < 700) || (!isNativeApp() && !hasNativePlayer && w <= 768));
+    !phonePortraitMobile &&
+    (flavor === "tv" ||
+      nativeTv === true ||
+      hwTv ||
+      htmlNativeTv ||
+      rememberedDeviceKind() === "tv" ||
+      apk ||
+      (!apk && coarse && noHover && w >= 960 && h >= 500));
+  const isMobile = phonePortraitMobile || (!isTV && !apk && w <= 768);
   const wasTv = document.body.classList.contains("is-tv");
   const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (apk) document.documentElement.classList.add("is-native-app");
   document.body.classList.toggle("is-tv", isTV);
   document.body.classList.toggle("is-mobile", isMobile);
-  document.body.classList.toggle("layout-pc", isTV || (!isMobile && w >= 700));
+  document.body.classList.toggle("layout-pc", isTV || (!isMobile && (apk || w >= 700)));
   document.body.classList.toggle("is-ios", isIOS);
   document.body.classList.toggle("use-settings-menu", isMobile && !isTV);
   document.body.classList.toggle("is-touch", coarse || "ontouchstart" in window);
   document.documentElement.classList.toggle("is-native-tv", isTV);
   document.documentElement.classList.toggle("login-landscape", landscape || isTV);
   if (isTV) rememberDeviceKind("tv");
-  else if (flavor === "mobile" && isMobile) rememberDeviceKind("mobile");
-  else if (!isNativeApp() && isMobile) rememberDeviceKind("mobile");
+  else if (phonePortraitMobile) rememberDeviceKind("mobile");
   if (!isTV) document.body.classList.remove("tv-channels-open");
   applyTvViewport();
-  if (isTV || document.body.classList.contains("layout-pc")) forceTvShell();
+  // Siempre reaplicar shell en APK: un resize no debe volver al layout móvil.
+  if (isTV || apk || document.body.classList.contains("layout-pc")) forceTvShell();
   applyTvChrome();
   applyAppVersion();
   applySettingsButton();
@@ -385,12 +397,14 @@ async function refreshNativeTvFlag() {
     const info = await plugin.getInfo();
     if (!info) return;
     let flavor = info.flavor || (info.isTv ? "tv" : "mobile");
-    // APK “móvil” instalada en tele: forzar flavor tv para layout PC.
-    if (flavor === "mobile" && hardwareLooksLikeTv()) flavor = "tv";
-    const isTv = flavor === "tv" || !!info.isTv || hardwareLooksLikeTv();
+    const w = Math.max(window.innerWidth || 0, (window.screen && screen.width) || 0);
+    const h = Math.max(window.innerHeight || 0, (window.screen && screen.height) || 0);
+    const phonePortraitMobile = flavor === "mobile" && !hardwareLooksLikeTv() && w < 600 && h > w;
+    // En tele (o APK que no sea móvil vertical) → siempre tv para el layout PC.
+    if (!phonePortraitMobile) flavor = "tv";
     window.StreamBoxNative = Object.assign({}, window.StreamBoxNative || {}, info, {
-      isTv: isTv,
-      flavor: isTv ? "tv" : flavor,
+      isTv: !phonePortraitMobile,
+      flavor: flavor,
       hasExo: true,
       exo: true,
       hasVlc: true,
@@ -779,24 +793,24 @@ function applyTvViewport() {
 /** Layout PC: categorías | cuadrícula | visor (3 columnas). Nunca apilar al 100%. */
 function pcShellCssText() {
   return (
-    "body.layout-pc .main-container,body.is-tv .main-container,html.is-native-tv .main-container{" +
+    "html.is-native-app .main-container,body.layout-pc .main-container,body.is-tv .main-container,html.is-native-tv .main-container{" +
     "display:grid!important;flex-direction:unset!important;" +
     "grid-template-columns:minmax(140px,12%) minmax(320px,1.35fr) minmax(260px,0.95fr)!important;" +
     "grid-template-rows:minmax(0,1fr)!important;height:calc(100dvh - 40px)!important;overflow:hidden!important}" +
-    "body.layout-pc:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column{" +
+    "html.is-native-app body:not(.player-theater) .player-column,body.layout-pc:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column{" +
     "display:flex!important;grid-column:3!important;order:unset!important;width:auto!important;height:100%!important}" +
-    "body.layout-pc .categories-column,body.is-tv .categories-column{" +
+    "html.is-native-app .categories-column,body.layout-pc .categories-column,body.is-tv .categories-column{" +
     "display:flex!important;flex-direction:column!important;grid-column:1!important;order:unset!important;" +
     "width:auto!important;height:100%!important;overflow:hidden!important}" +
-    "body.layout-pc .channels-column,body.is-tv .channels-column{" +
+    "html.is-native-app .channels-column,body.layout-pc .channels-column,body.is-tv .channels-column{" +
     "display:flex!important;flex-direction:column!important;grid-column:2!important;order:unset!important;" +
     "width:auto!important;height:100%!important;overflow:hidden!important}" +
-    "body.layout-pc .categories-list,body.is-tv .categories-list{" +
+    "html.is-native-app .categories-list,body.layout-pc .categories-list,body.is-tv .categories-list{" +
     "display:block!important;flex-direction:column!important;overflow-x:hidden!important;overflow-y:auto!important}" +
-    "body.layout-pc .category-btn,body.is-tv .category-btn{width:100%!important;flex:none!important;margin-bottom:4px!important}" +
-    "body.layout-pc .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid{" +
+    "html.is-native-app .category-btn,body.layout-pc .category-btn,body.is-tv .category-btn{width:100%!important;flex:none!important;margin-bottom:4px!important}" +
+    "html.is-native-app .channels-grid,body.layout-pc .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid{" +
     "display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}" +
-    "body.layout-pc .channel-item,body.channels-as-grid .channel-item{" +
+    "body.channels-as-grid .channel-item,html.is-native-app .channel-item{" +
     "min-height:168px!important;height:168px!important;max-height:168px!important;flex-direction:column!important}"
   );
 }
@@ -814,25 +828,26 @@ function ensurePcShellStyle() {
 /** Asegura layout PC (3 columnas + cuadrícula) en tele/APK. */
 function forceTvShell() {
   let flavor = "";
-  let hasNativePlayer = false;
   try {
     const n = window.StreamBoxNative;
     flavor = (n && n.flavor) || "";
-    hasNativePlayer = !!(n && (n.hasExo || n.exo || n.hasVlc));
   } catch (e) {}
-  const ua = navigator.userAgent || "";
-  const hwTv = hardwareLooksLikeTv(ua);
+  const w = Math.max(window.innerWidth || 0, (window.screen && screen.width) || 0);
+  const h = Math.max(window.innerHeight || 0, (window.screen && screen.height) || 0);
+  const hwTv = hardwareLooksLikeTv();
+  const phonePortraitMobile = flavor === "mobile" && !hwTv && w < 600 && h > w;
+  const apk = isStreamBoxApk();
+  if (phonePortraitMobile) return false;
   const tv =
-    document.body.classList.contains("layout-pc") ||
-    document.body.classList.contains("is-tv") ||
+    apk ||
     hwTv ||
     flavor === "tv" ||
+    document.body.classList.contains("layout-pc") ||
+    document.body.classList.contains("is-tv") ||
     document.documentElement.classList.contains("is-native-tv") ||
-    rememberedDeviceKind() === "tv" ||
-    (isNativeApp() && hasNativePlayer) ||
-    (isNativeApp() && flavor !== "mobile");
+    rememberedDeviceKind() === "tv";
   if (!tv) return false;
-  document.documentElement.classList.add("is-native-tv", "login-landscape");
+  document.documentElement.classList.add("is-native-tv", "is-native-app", "login-landscape");
   document.body.classList.add("is-tv", "layout-pc", "channels-as-grid", "tv-channels-open");
   document.body.classList.remove("is-mobile", "use-settings-menu");
   try {
@@ -7742,7 +7757,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261130d");
+  url.searchParams.set("v", "20261130e");
   window.location.replace(url.toString());
 }
 

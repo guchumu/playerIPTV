@@ -47,17 +47,34 @@
             /AFT|AmazonWebAppPlatform/i.test(ua) ||
             (/Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD|Android TV|SMART-TV|GoogleTV)/i.test(ua)) ||
             /HbbTV|SmartTV|Web0S|Tizen|VIDAA/i.test(ua);
-          // Cualquier APK StreamBox en tele → layout PC. flavor=mobile no debe apilar.
+          var phonePortraitMobile = flavor === "mobile" && !hwTv && w < 600 && h > w;
+          // Si hay StreamBoxNative / Capacitor y no es móvil vertical → layout PC ya.
+          var hasCap = false;
+          try { hasCap = !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative)); } catch (eC) {}
           var forceTv =
-            flavor === "tv" ||
-            (n && n.isTv === true) ||
-            hwTv ||
-            kind === "tv" ||
-            (n && (n.hasExo || n.exo || n.hasVlc) && (flavor !== "mobile" || hwTv || landscape)) ||
-            (n && (n.hasExo || n.exo || n.hasVlc) && w >= 700);
+            !phonePortraitMobile &&
+            (flavor === "tv" ||
+              (n && n.isTv === true) ||
+              hwTv ||
+              kind === "tv" ||
+              !!n ||
+              hasCap ||
+              landscape);
           if (landscape) document.documentElement.classList.add("login-landscape");
+          // Versión del APK desde el primer paint (evitar 1.0.36 → 1.0.41).
+          try {
+            if (n && n.versionName) {
+              var ver0 = String(n.versionName).replace(/^v/i, "").trim();
+              if (ver0) {
+                window.__STREAMBOX_VERSION = ver0;
+                var stVer = document.createElement("style");
+                stVer.textContent = "";
+                document.documentElement.setAttribute("data-app-ver", ver0);
+              }
+            }
+          } catch (eVer0) {}
           if (forceTv) {
-            document.documentElement.classList.add("is-native-tv", "login-landscape");
+            document.documentElement.classList.add("is-native-tv", "is-native-app", "login-landscape");
             try {
               localStorage.setItem("streambox_device_kind", "tv");
               localStorage.setItem("streambox_channel_view", "grid");
@@ -66,12 +83,12 @@
               var st = document.createElement("style");
               st.id = "tvShellCritical";
               st.textContent =
-                "body.layout-pc .main-container,body.is-tv .main-container,html.is-native-tv .main-container{display:grid!important;flex-direction:unset!important;grid-template-columns:minmax(140px,12%) minmax(320px,1.35fr) minmax(260px,0.95fr)!important;height:calc(100dvh - 40px)!important;overflow:hidden!important}" +
-                "body.layout-pc:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column{display:flex!important;grid-column:3!important;order:unset!important;width:auto!important}" +
-                "body.layout-pc .categories-column,body.is-tv .categories-column{grid-column:1!important;order:unset!important;width:auto!important;display:flex!important;flex-direction:column!important;height:100%!important}" +
-                "body.layout-pc .channels-column,body.is-tv .channels-column{grid-column:2!important;order:unset!important;width:auto!important;display:flex!important;flex-direction:column!important;height:100%!important}" +
-                "body.layout-pc .categories-list,body.is-tv .categories-list{display:block!important;overflow-y:auto!important}" +
-                "body.layout-pc .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}" +
+                "body.layout-pc .main-container,body.is-tv .main-container,html.is-native-tv .main-container,html.is-native-app .main-container{display:grid!important;flex-direction:unset!important;grid-template-columns:minmax(140px,12%) minmax(320px,1.35fr) minmax(260px,0.95fr)!important;height:calc(100dvh - 40px)!important;overflow:hidden!important}" +
+                "body.layout-pc:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column,html.is-native-app body:not(.player-theater) .player-column{display:flex!important;grid-column:3!important;order:unset!important;width:auto!important}" +
+                "body.layout-pc .categories-column,body.is-tv .categories-column,html.is-native-app .categories-column{grid-column:1!important;order:unset!important;width:auto!important;display:flex!important;flex-direction:column!important;height:100%!important}" +
+                "body.layout-pc .channels-column,body.is-tv .channels-column,html.is-native-app .channels-column{grid-column:2!important;order:unset!important;width:auto!important;display:flex!important;flex-direction:column!important;height:100%!important}" +
+                "body.layout-pc .categories-list,body.is-tv .categories-list,html.is-native-app .categories-list{display:block!important;overflow-y:auto!important;flex-direction:column!important}" +
+                "body.layout-pc .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid,html.is-native-app .channels-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}" +
                 "body.channels-as-grid .channel-item{min-height:168px!important;height:168px!important;max-height:168px!important;flex-direction:column!important}";
               document.head.appendChild(st);
             }
@@ -80,22 +97,28 @@
               document.body.classList.add("is-tv", "layout-pc", "channels-as-grid", "tv-channels-open");
               document.body.classList.remove("is-mobile", "use-settings-menu");
               try { document.documentElement.style.setProperty("--channel-cols", "4"); } catch (e3) {}
+              try {
+                var v = window.__STREAMBOX_VERSION;
+                if (v) {
+                  document.querySelectorAll("[data-app-version]").forEach(function (el) {
+                    el.textContent = "v" + v;
+                  });
+                }
+              } catch (e4) {}
             }
             markTvBody();
             document.addEventListener("DOMContentLoaded", markTvBody);
-          }
-          try {
-            if (n && n.versionName) {
-              var ver = String(n.versionName).replace(/^v/i, "").trim();
-              if (ver) {
+          } else {
+            try {
+              if (window.__STREAMBOX_VERSION) {
                 document.addEventListener("DOMContentLoaded", function () {
                   document.querySelectorAll("[data-app-version]").forEach(function (el) {
-                    el.textContent = "v" + ver;
+                    el.textContent = "v" + window.__STREAMBOX_VERSION;
                   });
                 });
               }
-            }
-          } catch (eVer) {}
+            } catch (eVer) {}
+          }
           var s = JSON.parse(localStorage.getItem("xtream_user") || "null");
           if (s && ((s.username && s.password) || s.pwEnc || s.m3uUrl)) {
             document.documentElement.classList.add("has-session");
@@ -122,7 +145,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261130d" />
+      <link rel="stylesheet" href="style.css?v=20261130e" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -131,7 +154,7 @@
             <img src="logo.svg" alt="" class="splash-logo" />
             <h1 class="splash-title">StreamBox IPTV</h1>
             <p class="splash-tagline">Tu televisión, en cualquier pantalla</p>
-            <p class="splash-version" data-app-version>v1.0.36</p>
+            <p class="splash-version" data-app-version></p>
             <p class="splash-hint">
                 <span class="splash-hint-touch">Pulsa para continuar</span>
                 <span class="splash-hint-tv">Pulsa OK para continuar</span>
@@ -144,7 +167,7 @@
             <div class="login-head">
                 <img src="logo.svg" alt="" class="login-logo" />
                 <h1>StreamBox IPTV</h1>
-                <p class="build-tag" data-app-version>v1.0.36</p>
+                <p class="build-tag" data-app-version></p>
                 <p class="login-tv-hint">En la tele: el código QR queda a la derecha. Con el móvil, ábrelo y carga la lista.</p>
             </div>
 
@@ -218,7 +241,7 @@
         <header class="compact-header">
             <div class="header-left">
                 <h1>StreamBox IPTV</h1>
-                <span class="header-version" data-app-version>v1.0.36</span>
+                <span class="header-version" data-app-version></span>
             </div>
             <div class="header-right">
                 <span id="accountExpiryLabel" class="header-settings-hide"></span>
@@ -505,6 +528,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261130d"></script>
+    <script src="core.js?v=20261130e"></script>
 </body>
 </html>
