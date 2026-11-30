@@ -145,16 +145,48 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261130e" />
+    <!-- Layout PC por defecto (3 columnas). Solo body.force-mobile-stack apila. -->
+    <style id="pcLayoutDefault">
+      .main-container{display:grid!important;grid-template-columns:minmax(120px,12%) minmax(280px,1.35fr) minmax(220px,.95fr)!important;grid-template-rows:minmax(0,1fr)!important;height:calc(100dvh - 40px)!important;overflow:hidden!important;flex-direction:unset!important}
+      .categories-column{grid-column:1!important;display:flex!important;flex-direction:column!important;height:100%!important;width:auto!important;order:unset!important;overflow:hidden!important}
+      .channels-column{grid-column:2!important;display:flex!important;flex-direction:column!important;height:100%!important;width:auto!important;order:unset!important;overflow:hidden!important}
+      .player-column{grid-column:3!important;display:flex!important;flex-direction:column!important;height:100%!important;width:auto!important;order:unset!important;overflow:hidden!important}
+      .categories-list{display:block!important;overflow-x:hidden!important;overflow-y:auto!important}
+      .channels-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+      body.channels-as-grid .channel-item{min-height:168px!important;height:168px!important;max-height:168px!important;flex-direction:column!important}
+      body.force-mobile-stack .main-container{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;height:auto!important}
+      body.force-mobile-stack .categories-column,body.force-mobile-stack .channels-column,body.force-mobile-stack .player-column{grid-column:auto!important;width:100%!important}
+      body.force-mobile-stack .categories-list{display:flex!important;flex-direction:row!important;overflow-x:auto!important}
+      body.force-mobile-stack .channels-grid{grid-template-columns:minmax(0,1fr)!important}
+      body.player-theater .main-container{grid-template-columns:1fr!important}
+      body.player-theater .categories-column,body.player-theater .channels-column{display:none!important}
+    </style>
+      <link rel="stylesheet" href="style.css?v=20261130f" />
     <link rel="manifest" href="manifest.json" />
 </head>
-<body>
+<body class="layout-pc channels-as-grid">
     <div id="splashScreen" role="button" tabindex="-1" aria-label="StreamBox IPTV. Pulsa para continuar">
         <div class="splash-inner">
             <img src="logo.svg" alt="" class="splash-logo" />
             <h1 class="splash-title">StreamBox IPTV</h1>
             <p class="splash-tagline">Tu televisión, en cualquier pantalla</p>
             <p class="splash-version" data-app-version></p>
+            <script>
+              (function () {
+                try {
+                  var v = window.__STREAMBOX_VERSION;
+                  if (!v && window.StreamBoxNative && window.StreamBoxNative.versionName) {
+                    v = String(window.StreamBoxNative.versionName).replace(/^v/i, "").trim();
+                    window.__STREAMBOX_VERSION = v;
+                  }
+                  if (v) {
+                    document.querySelectorAll("[data-app-version]").forEach(function (el) {
+                      el.textContent = "v" + v;
+                    });
+                  }
+                } catch (e) {}
+              })();
+            </script>
             <p class="splash-hint">
                 <span class="splash-hint-touch">Pulsa para continuar</span>
                 <span class="splash-hint-tv">Pulsa OK para continuar</span>
@@ -528,6 +560,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261130e"></script>
+    <script src="core.js?v=20261130f"></script>
 </body>
 </html>

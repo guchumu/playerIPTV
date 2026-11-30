@@ -27,7 +27,7 @@ if (!String.prototype.padStart) {
 }
 
 const EPG_URL = "epg_api.php";
-const APP_VERSION = "1.0.36";
+const APP_VERSION = "1.0.41";
 const DNS_XDP_KEY = "streambox_dns_xdp";
 const DEBUG_KEY = "streambox_debug";
 
@@ -111,7 +111,26 @@ function appVersion() {
 }
 
 function applyAppVersion() {
-  const label = "v" + appVersion();
+  let raw = null;
+  try {
+    if (window.__STREAMBOX_VERSION) raw = String(window.__STREAMBOX_VERSION).replace(/^v/i, "").trim();
+  } catch (e0) {}
+  if (!raw) {
+    try {
+      const n = window.StreamBoxNative;
+      if (n && n.versionName) raw = String(n.versionName).replace(/^v/i, "").trim();
+    } catch (e1) {}
+  }
+  // En APK no pintar la versión web (1.0.xx) antes de conocer la del nativo.
+  if (!raw) {
+    try {
+      if (window.StreamBoxNative || window.Capacitor || document.documentElement.classList.contains("is-native-app")) {
+        return;
+      }
+    } catch (e2) {}
+    raw = APP_VERSION;
+  }
+  const label = "v" + raw;
   document.querySelectorAll("[data-app-version]").forEach((el) => {
     if (el.textContent !== label) el.textContent = label;
   });
@@ -364,7 +383,11 @@ function detectDevice() {
   if (apk) document.documentElement.classList.add("is-native-app");
   document.body.classList.toggle("is-tv", isTV);
   document.body.classList.toggle("is-mobile", isMobile);
-  document.body.classList.toggle("layout-pc", isTV || (!isMobile && (apk || w >= 700)));
+  // Única forma de apilar al 100%: force-mobile-stack (teléfono vertical).
+  const stackMobile = isMobile && !isTV && !apk;
+  document.body.classList.toggle("force-mobile-stack", stackMobile);
+  document.body.classList.toggle("layout-pc", !stackMobile);
+  if (!stackMobile) document.body.classList.add("channels-as-grid");
   document.body.classList.toggle("is-ios", isIOS);
   document.body.classList.toggle("use-settings-menu", isMobile && !isTV);
   document.body.classList.toggle("is-touch", coarse || "ontouchstart" in window);
@@ -849,7 +872,7 @@ function forceTvShell() {
   if (!tv) return false;
   document.documentElement.classList.add("is-native-tv", "is-native-app", "login-landscape");
   document.body.classList.add("is-tv", "layout-pc", "channels-as-grid", "tv-channels-open");
-  document.body.classList.remove("is-mobile", "use-settings-menu");
+  document.body.classList.remove("is-mobile", "use-settings-menu", "force-mobile-stack");
   try {
     document.documentElement.style.setProperty("--channel-cols", "4");
     localStorage.setItem("streambox_device_kind", "tv");
@@ -7757,7 +7780,7 @@ async function forceReloadApp() {
   } catch (e) {}
   const url = new URL(window.location.href);
   url.searchParams.set("r", String(Date.now()));
-  url.searchParams.set("v", "20261130e");
+  url.searchParams.set("v", "20261130f");
   window.location.replace(url.toString());
 }
 
