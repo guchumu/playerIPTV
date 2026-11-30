@@ -70,11 +70,10 @@ public class StreamBoxPlugin extends Plugin {
     }
 
     static boolean esTelevisor(Context ctx) {
-        // El flavor del APK manda: la de TV siempre es TV (Google Streamer a veces
-        // no declara leanback a tiempo). La de móvil nunca se trata como televisor.
+        // Build TV → siempre tele. Si la APK “móvil” se instala en una tele,
+        // leanback / UI_MODE_TELEVISION también cuentan (antes return false cortaba eso).
         try {
             if (BuildConfig.STREAMBOX_TV) return true;
-            return false;
         } catch (Throwable ignored) {}
         if (ctx == null) return false;
         PackageManager pm = ctx.getPackageManager();
@@ -131,12 +130,12 @@ public class StreamBoxPlugin extends Plugin {
             + "});"
             + (isTv
                 ? "document.documentElement.classList.add('is-native-tv','login-landscape');"
-                    + "try{localStorage.setItem('streambox_device_kind','tv');}catch(e){}"
-                    + "function a(){if(document.body){document.body.classList.add('is-tv');document.body.classList.remove('is-mobile');}}"
+                    + "try{localStorage.setItem('streambox_device_kind','tv');localStorage.setItem('streambox_channel_view','grid');}catch(e){}"
+                    + "function a(){if(document.body){document.body.classList.add('is-tv','layout-pc','channels-as-grid','tv-channels-open');document.body.classList.remove('is-mobile','use-settings-menu');}}"
                     + "a();"
                     + "if(!document.body)document.addEventListener('DOMContentLoaded',a);"
-                : "document.documentElement.classList.remove('is-native-tv');"
-                    + "function b(){if(document.body)document.body.classList.remove('is-tv');}"
+                : "try{if(!/Leanback|Android TV|SMART-TV|AFT|BRAVIA|MIBOX|SHIELD|StreamBoxTV/i.test(navigator.userAgent||'')){document.documentElement.classList.remove('is-native-tv');}}catch(e){}"
+                    + "function b(){try{var tv=/Leanback|Android TV|SMART-TV|AFT|BRAVIA|MIBOX|SHIELD|StreamBoxTV/i.test(navigator.userAgent||'');if(tv){document.documentElement.classList.add('is-native-tv');if(document.body){document.body.classList.add('is-tv','layout-pc','channels-as-grid');document.body.classList.remove('is-mobile');}}else if(document.body){document.body.classList.remove('is-tv');}}catch(e){}}"
                     + "b();")
             + "}catch(e){}})();";
     }

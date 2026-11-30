@@ -42,14 +42,19 @@
           // salen apilados al 100% (layout móvil). Marcar tele lo antes posible.
           var landscape = w >= h && w >= 600;
           var flavor = n && n.flavor ? String(n.flavor) : "";
+          var hwTv =
+            /StreamBoxTV|Leanback/i.test(ua) ||
+            /AFT|AmazonWebAppPlatform/i.test(ua) ||
+            (/Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD|Android TV|SMART-TV|GoogleTV)/i.test(ua)) ||
+            /HbbTV|SmartTV|Web0S|Tizen|VIDAA/i.test(ua);
+          // Cualquier APK StreamBox en tele → layout PC. flavor=mobile no debe apilar.
           var forceTv =
             flavor === "tv" ||
             (n && n.isTv === true) ||
-            (n && (n.hasExo || n.exo || n.hasVlc) && flavor !== "mobile") ||
+            hwTv ||
             kind === "tv" ||
-            /StreamBoxTV|Leanback/i.test(ua) ||
-            (/Android/i.test(ua) && /(TV|AOSP|BRAVIA|MIBOX|SHIELD|Android TV)/i.test(ua)) ||
-            /AFT|AmazonWebAppPlatform/i.test(ua);
+            (n && (n.hasExo || n.exo || n.hasVlc) && (flavor !== "mobile" || hwTv || landscape)) ||
+            (n && (n.hasExo || n.exo || n.hasVlc) && w >= 700);
           if (landscape) document.documentElement.classList.add("login-landscape");
           if (forceTv) {
             document.documentElement.classList.add("is-native-tv", "login-landscape");
@@ -57,23 +62,22 @@
               localStorage.setItem("streambox_device_kind", "tv");
               localStorage.setItem("streambox_channel_view", "grid");
             } catch (e2) {}
-            // CSS crítico inline: evita layout móvil apilado si style.css tarda o está en caché.
             if (!document.getElementById("tvShellCritical")) {
               var st = document.createElement("style");
               st.id = "tvShellCritical";
               st.textContent =
-                "html.is-native-tv .main-container,body.is-tv .main-container{display:grid!important;flex-direction:unset!important;grid-template-columns:minmax(168px,16%) 1fr!important;height:calc(100dvh - 40px)!important;overflow:hidden!important}" +
-                "html.is-native-tv body:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column{display:none!important}" +
-                "html.is-native-tv .categories-column,body.is-tv .categories-column{grid-column:1!important;width:auto!important;order:unset!important;display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important}" +
-                "html.is-native-tv .channels-column,body.is-tv .channels-column{grid-column:2!important;width:auto!important;order:unset!important;display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important}" +
-                "html.is-native-tv .categories-list,body.is-tv .categories-list{display:block!important;overflow-x:hidden!important;overflow-y:auto!important}" +
-                "html.is-native-tv .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}" +
-                "html.is-native-tv .channel-item,body.is-tv.channels-as-grid .channel-item,body.channels-as-grid .channel-item{min-height:168px!important;height:168px!important;max-height:168px!important;flex-direction:column!important}";
+                "body.layout-pc .main-container,body.is-tv .main-container,html.is-native-tv .main-container{display:grid!important;flex-direction:unset!important;grid-template-columns:minmax(140px,12%) minmax(320px,1.35fr) minmax(260px,0.95fr)!important;height:calc(100dvh - 40px)!important;overflow:hidden!important}" +
+                "body.layout-pc:not(.player-theater) .player-column,body.is-tv:not(.player-theater) .player-column{display:flex!important;grid-column:3!important;order:unset!important;width:auto!important}" +
+                "body.layout-pc .categories-column,body.is-tv .categories-column{grid-column:1!important;order:unset!important;width:auto!important;display:flex!important;flex-direction:column!important;height:100%!important}" +
+                "body.layout-pc .channels-column,body.is-tv .channels-column{grid-column:2!important;order:unset!important;width:auto!important;display:flex!important;flex-direction:column!important;height:100%!important}" +
+                "body.layout-pc .categories-list,body.is-tv .categories-list{display:block!important;overflow-y:auto!important}" +
+                "body.layout-pc .channels-grid,body.is-tv .channels-grid,body.channels-as-grid .channels-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}" +
+                "body.channels-as-grid .channel-item{min-height:168px!important;height:168px!important;max-height:168px!important;flex-direction:column!important}";
               document.head.appendChild(st);
             }
             function markTvBody() {
               if (!document.body) return;
-              document.body.classList.add("is-tv", "channels-as-grid", "tv-channels-open");
+              document.body.classList.add("is-tv", "layout-pc", "channels-as-grid", "tv-channels-open");
               document.body.classList.remove("is-mobile", "use-settings-menu");
               try { document.documentElement.style.setProperty("--channel-cols", "4"); } catch (e3) {}
             }
@@ -118,7 +122,7 @@
     <meta name="apple-mobile-web-app-title" content="StreamBox">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" href="icons/icon-192.png">
-      <link rel="stylesheet" href="style.css?v=20261130c" />
+      <link rel="stylesheet" href="style.css?v=20261130d" />
     <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -501,6 +505,6 @@
     </script>
     <!-- Local a propósito: en una tele sin salida a CDN el QR debe salir igual. -->
     <script src="qrcode.js?v=20260817x"></script>
-    <script src="core.js?v=20261130c"></script>
+    <script src="core.js?v=20261130d"></script>
 </body>
 </html>
